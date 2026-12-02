@@ -17,6 +17,10 @@
 
 ![IP Rules — 수천 개 IP Access Rules 조회 · 분류 · 일괄 관리](docs/ip-rules.png)
 
+![Bulk Redirects — 리다이렉트 목록을 도착 주소별 트리로 보고 추가 · 복사 · 수정 · 삭제](docs/redirects.png)
+
+![Challenge check — 주소 목록으로 Managed Challenge 규칙 하나를 관리](docs/challenge.png)
+
 ---
 
 ## 왜 만들었나
@@ -29,17 +33,20 @@
 | 메뉴 | 하는 일 |
 |---|---|
 | **DNS · SSL/TLS** | 대상 서버 IP 를 가리키는 A/AAAA 레코드를 그룹 단위로 일괄 전환 — 대표 버튼 **Proxied + Flexible** / **DNS only + Full** (미리보기 → 적용 · 되돌리기). 정적파일 캐시 규칙 · Tiered Cache · Smart Tiered Cache 일괄 켜기/끄기. 도메인 그룹 관리 |
-| **Security** | WAF 사용자 정의 규칙 두 개를 모든 도메인에 한 번에 적용 · 업데이트 · 제거 — **Scan check** 는 `.env` · `.git` 처럼 스캐너가 노리는 경로를, **Crawler check** 는 정해 둔 User-Agent 를 엣지에서 막습니다. 맨 위에서 규칙을 고르고 조건식을 고치며(관리자만), 도메인마다 적용됨 / 업데이트 필요 / 없음을 보여 줍니다. 그 도메인의 다른 규칙은 순서까지 그대로 둡니다 |
+| **Security › IP Rules** | 계정 IP Access Rules 조회 · 검색 · 분류(위험 / 애매 / 안전 — 규칙 편집 가능) · 삭제 · Action 변경. 자산존 Allow 예외 Rule을 짝으로 함께 관리(선택), **위험차단**은 위험 IP 에 남은 자산존 Allow Rule만 삭제(계정 Rule은 유지) |
+| **Security › Scan check · Crawler check** | WAF 사용자 정의 규칙 두 개를 모든 도메인에 한 번에 적용 · 업데이트 · 제거 — **Scan check** 는 `.env` · `.git` 처럼 스캐너가 노리는 경로를, **Crawler check** 는 정해 둔 User-Agent 를 엣지에서 막습니다. 맨 위에서 규칙을 고르고 조건식을 고치며(관리자만), 도메인마다 적용됨 / 업데이트 필요 / 없음을 보여 줍니다. 그 도메인의 다른 규칙은 순서까지 그대로 둡니다 |
+| **Security › Challenge check** | 대상 존 하나의 WAF 사용자 정의 규칙 **Challenge check**(동작 Managed Challenge)를 주소 목록으로 고칩니다 — `example.com`(사이트 전체) · `example.com/admin`(그 경로로 시작) · `/wp-login.php`(모든 사이트의 그 경로)를 한 줄에 하나씩. 적용 전에 바뀌는 줄을 보여 주고, 그 존의 다른 규칙은 순서까지 그대로 둡니다 |
+| **Bulk Redirects** | 계정의 리다이렉트 목록을 **도착 주소별 트리**로 보여 줍니다. 묶음에서 출발 도메인만 적어 추가하고, 줄 · 묶음을 **복사**해 같은 설정으로 새로 넣고(묶음 복사는 출발 여러 줄), 줄을 눌러 그 자리에서 고치거나 지웁니다. 방식은 `경로 그대로` · `한 페이지로` · `직접 설정`. 출발 도메인마다 DNS 를 읽어 `프록시 꺼짐` · `레코드 없음` · `Cloudflare 에 없음` · `네임서버 대기` 칩을 붙이고, 추가할 때 도메인이 Cloudflare 에 없으면 존을 만들고(네임서버 2개 안내) 레코드가 없으면 `A 192.0.2.1`(proxied)을 함께 넣습니다 |
 | **R2 Clean up** | R2 폴더를 휴지통 버킷으로 옮기는 `rclone move` 명령을 만들어 줍니다 — 폴더 하나 · 여러 폴더 한 번에(`--include`) · 하나씩 차례로(`for`, cmd). 버킷 · 폴더 · 휴지통 · 옵션을 맨 위 표에서 한 번 정하고 필요한 줄만 복사합니다. R2 를 직접 건드리지 않아 토큰 권한 추가가 없습니다 |
-| **IP Rules** | 계정 IP Access Rules 조회 · 검색 · 분류(위험 / 애매 / 안전 — 규칙 편집 가능) · 삭제 · Action 변경. 자산존 Allow 예외 Rule을 짝으로 함께 관리(선택), **위험차단**은 위험 IP 에 남은 자산존 Allow Rule만 삭제(계정 Rule은 유지) |
 | **변경 이력** | 누가 · 언제 · 무엇을 바꿨는지 (도메인 · IP Rule · OTP · 설정 모두) — 최근 1,000건. 프록시 · SSL 은 되돌리기 가능. 이 도구를 거친 변경만 기록되고, 대시보드에서 직접 바꾼 건 이력엔 없지만 상태 값에는 새로고침 때 반영됨 |
-| **설정** | 대상 IP · 기본 그룹 · 캐시 시간 · 자산존 · 호출 상한 · OTP 앱 이름을 화면에서 변경 (관리자만). 제목 옆 칩(예: v1.3.0)이 도구 버전 |
+| **설정** | 대상 IP · 기본 그룹 · 캐시 시간 · 자산존 · Challenge check 대상 존 · 호출 상한 · OTP 앱 이름을 화면에서 변경 (관리자만). 제목 옆 칩(예: v1.5.0)이 도구 버전 |
 | **도움말** | 새 Cloudflare 계정에 설치하는 방법 (단계별) |
 
 화면
 - **도메인 검색** — 검색창에 입력하면 이름에 포함된 도메인만 보이고, 검색 결과가 곧 체크(작업 대상)가 됩니다 (검색 → 바로 적용). 변경 이력에도 검색창(도메인 · 내용 · 사람)과 종류 필터가 따로 있습니다
 - **개별 전환** — 프록시 구름(☁)과 SSL 뱃지도 도메인 하나씩 눌러서 바꿀 수 있고, 캐시규칙 · Tiered · Smart 값도 마찬가지입니다. 데스크톱은 값 셀 클릭, 모바일은 도메인을 펼쳐서 나오는 버튼 (확인창을 거치고 일괄 작업처럼 이력에 남음)
 - **모바일 지원** — 드로어 메뉴(☰), 도메인당 2줄 목록. 데스크톱에서는 왼쪽 아래 토글로 메뉴를 아이콘 레일로 접을 수 있습니다
+- **메뉴** — Cloudflare 대시보드처럼 섹션(관리 · 기록 · 시스템)으로 묶었고, Security 는 2단 메뉴(IP Rules · Scan check · Crawler check · Challenge check)입니다. 화면마다 제목 아래에 같은 설정이 Cloudflare 대시보드의 어디에 있는지 보여 줍니다
 - **테마** — 시스템 / 라이트 / 다크. 왼쪽 아래 토글로 전환하고 브라우저별로 기억됩니다
 
 안전장치
@@ -63,6 +70,7 @@ Cloudflare 대시보드 → 오른쪽 위 프로필 → **My Profile → API Tok
 | 토큰 | 권한 |
 |---|---|
 | 도메인 → `CF_API_TOKEN` | `Zone · Zone · Read` / `Zone · DNS · Edit` / `Zone · Zone Settings · Edit` / `Zone · Cache Rules · Edit` / `Zone · Zone WAF · Edit` (Security)<br>Zone Resources: `Include · All zones from an account` |
+| Bulk Redirects (선택 — 도메인 토큰에 추가) | `Account · Account Filter Lists · Edit` / `Account · Account Rulesets · Read` (규칙 연결 표시) / 출발 도메인을 새로 추가하려면 `Zone · Zone · Read` 대신 `Zone · Zone · Edit`<br>Account Resources: `Include · (그 계정)` |
 | IP Rules → `CF_IP_TOKEN` (선택) | `Account · Account Firewall Access Rules · Edit` / `Zone · Firewall Services · Edit` / `Zone · Zone · Read` |
 
 Client IP Filtering 은 비워 두세요 (Workers 는 나가는 IP 가 바뀝니다). 토큰 값은 만들 때 한 번만 보이니 바로 복사해 두세요. `CF_IP_TOKEN` 을 따로 만들지 않고 도메인 토큰에 IP Rules 권한을 추가해도 됩니다.
@@ -183,10 +191,12 @@ src/worker.js        Workers 진입점 — 로그인 · 세션 · OTP · 정적 
 src/api.js           API (로컬 · Workers 공용)
 src/core.js          Cloudflare API 호출 · 범위 계산 · 캐시 규칙
 src/ip-api.js        IP Rules API
+src/redirects-api.js Bulk Redirects API
+src/challenge-api.js Challenge check API
 src/settings.js      설정 항목 · 값 검사
 src/store-d1.js      D1 저장소 (app_data · zone_state · change_log)
 src/otp.js           사람별 OTP · 복구 코드
-public/              화면 (index · security · ip · settings · help)
+public/              화면 (index · security · challenge · ip · redirects · r2 · settings · help)
 ```
 
 의존성은 없습니다 (QR 코드 생성기 `src/vendor/qrcode.mjs` 는 MIT 라이선스로 포함).

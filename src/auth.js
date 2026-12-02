@@ -89,6 +89,7 @@ export { safeEqual };
 export function loginPage(message, otpOn) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloudflare Admin Toolkit</title>
 <style>
@@ -99,24 +100,24 @@ export function loginPage(message, otpOn) {
     --blue:#6ba4ff; --red:#f06a6c; --redbg:#301718; --yellow:#f5c518; } }
   *{box-sizing:border-box} html,body{height:100%}
   body{margin:0;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;
-       justify-content:center;font:400 14px/1.5 -apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+       justify-content:center;font:400 15px/1.6 -apple-system,"Segoe UI","Malgun Gothic",sans-serif}
   form{background:var(--panel);border:1px solid var(--line);padding:28px;width:340px;max-width:92vw}
-  .logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;margin-bottom:20px}
-  label{display:block;font-size:11.5px;font-weight:600;color:var(--dim);
+  .logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:16px;margin-bottom:20px}
+  label{display:block;font-size:12.5px;font-weight:600;color:var(--dim);
         letter-spacing:.03em;margin-bottom:6px}
   input{width:100%;height:38px;padding:0 11px;font:inherit;color:var(--text);
         background:var(--bg);border:1px solid var(--line);border-radius:0}
   input:focus{outline:2px solid var(--blue);outline-offset:1px}
   button{width:100%;height:38px;margin-top:14px;font:inherit;font-weight:600;
          background:var(--blue);color:#fff;border:none;border-radius:0;cursor:pointer}
-  .err{background:var(--redbg);color:var(--red);padding:9px 11px;margin-bottom:14px;font-size:13px}
-  .by{display:flex;align-items:center;gap:5px;margin-top:14px;font-size:12px;color:var(--dim)}
-  .by a{display:inline-flex;align-items:center;gap:6px;color:var(--dim);text-decoration:none}
-  .by a:hover{color:var(--text)} .by a.me{color:var(--text)} .by a.me:hover{color:var(--yellow)} .by svg{fill:currentColor}
+  .err{background:var(--redbg);color:var(--red);padding:9px 11px;margin-bottom:14px;font-size:14px}
+  .by{display:flex;align-items:center;gap:5px;margin-top:14px;font-size:13px;color:var(--dim)}
+  .by a{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none}
+  .by a:hover{color:var(--yellow)} .by a.me{color:var(--dim)} .by a.me:hover{color:var(--text)} .by svg{fill:currentColor}
 </style></head><body>
 <form method="POST" action="/login">
   <div class="logo">
-    <svg width="26" height="26" viewBox="0 0 24 24"><path fill="#f6821f" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+    <svg width="24" height="24" viewBox="0 0 24 24"><rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/></svg>
     Cloudflare Admin Toolkit
   </div>
   ${message ? '<div class="err">' + message + '</div>' : ''}

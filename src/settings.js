@@ -9,6 +9,7 @@
 // 묶음 — 설정 화면에서 이 순서로 나눠 보여준다
 export const SECTIONS = [
   { key: 'domain', label: 'DNS · SSL/TLS', help: 'DNS · SSL/TLS 메뉴(프록시 · SSL · 캐시)에서 쓰는 값' },
+  { key: 'challenge', label: 'Challenge check', help: 'Security › Challenge check 메뉴에서 쓰는 값' },
   { key: 'ip', label: 'IP Rules', help: 'IP Rules 메뉴(404 가드 Rule 관리)에서 쓰는 값' },
   { key: 'common', label: '로그인 · 보안', help: '로그인과 2단계 인증(구글 OTP)에 쓰는 값' },
 ];
@@ -18,6 +19,8 @@ export const FIELDS = [
     help: '프록시·SSL 일괄 변경 대상. 이 IP 를 가리키는 A/AAAA 레코드만 바뀌고 나머지는 보호' },
   { key: 'defaultGroup', section: 'domain', label: '기본 그룹 탭', type: 'group',
     help: 'DNS · SSL/TLS 를 열면 처음 보이는 그룹' },
+  { key: 'challengeZone', section: 'challenge', label: '대상 존', type: 'domain',
+    help: 'Challenge check 규칙(WAF 사용자 정의 규칙)을 넣을 존. 비우면 Challenge check 메뉴를 쓰지 않음' },
   { key: 'otpIssuer', section: 'common', label: 'OTP 앱 이름', type: 'text', max: 30,
     help: '구글 OTP 앱에 보이는 이름. 새로 등록하는 OTP 부터 적용 (이미 등록한 것은 앱에서 이름 수정)' },
   { key: 'ipPairZoneName', section: 'ip', label: '자산존', type: 'domain',

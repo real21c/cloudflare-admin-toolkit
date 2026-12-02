@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge check · Cloudflare Admin Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
+<link rel="stylesheet" href="/shell.css">
+<style>
+  /* IP Rules · Scan check 와 같은 틀 — 제목 줄 · 설명 · 둥근 상자(지금 규칙 · 경로 · 그대로 둘 조건 · 조건식) · 아래 적용 줄 */
+  .iphead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .iphead h1 { margin: 0; }
+  .stats { color: var(--dim); font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; flex-wrap: wrap; justify-content: flex-end; }
+  .iphead .right > * { flex: none; white-space: nowrap; }
+  #freshness.console {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px;
+    background: #0b0b0b; color: #fff; border: 1px solid var(--line); font-size: 12.5px;
+  }
+  .rhint { color: var(--dim); font-size: 14px; margin: 0 0 10px; }
+  .rhint b { color: var(--text); font-weight: 600; }
+  .status { font-size: 14px; color: var(--dim); margin: 0 0 12px; min-height: 0; }
+  .status:empty { display: none; }
+  .status.ok { color: var(--green); }
+  .status.warn { color: var(--amber); }
+  .status.bad { color: var(--red); }
+
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .box-h { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .box-h .grow { flex: 1; }
+  .box-h .emsg { font-weight: 400; margin-left: auto; }
+  .phint { font-size: 13px; color: var(--dim); line-height: 1.6; }
+  .phint code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; }
+  .emsg { font-size: 13.5px; color: var(--dim); }
+  .emsg.ok { color: var(--green); }
+  .emsg.bad { color: var(--red); }
+  #paths, #keep {
+    width: 100%; min-height: 180px; resize: vertical; overflow: hidden; padding: 8px 10px; border-radius: 6px;
+    font: 13px/1.6 Consolas, "SFMono-Regular", Menlo, monospace; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line);
+  }
+  #keep { min-height: 72px; }
+  #paths:focus-visible, #keep:focus-visible { outline: 2px solid var(--cf-blue); outline-offset: 1px; }
+  pre.expr {
+    margin: 0; padding: 10px 12px; min-height: 42px; max-height: 360px; overflow: auto; border-radius: 6px;
+    font: 13px/1.6 Consolas, "SFMono-Regular", Menlo, monospace;
+    white-space: pre-wrap; word-break: break-all;
+    background: var(--bg); border: 1px solid var(--line); color: var(--text);
+  }
+  pre.expr.empty { color: var(--dimmer); font-family: inherit; font-size: 13.5px; }
+  /* 고정폭 글꼴엔 한글이 없어 띄엄띄엄 보인다 — 한글 안내 글은 기본 글꼴로 */
+  #paths::placeholder, #keep::placeholder { font-family: Inter, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; font-size: 13.5px; }
+  pre.expr:focus-visible, pre.expr:focus { outline: 2px solid var(--cf-blue); outline-offset: 1px; }
+  .bad-lines { font-size: 13.5px; color: var(--red); }
+
+  /* 쉬운 설명 · 단계 번호 · 접는 칸 · 바뀌는 것 */
+  .lead { font-size: 14.5px; margin: 0 0 12px; }
+  .lead b { font-weight: 600; }
+  .step { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line-soft); color: var(--dim); font-size: 12px; font-weight: 600; flex: none; }
+  .tag-in { font-size: 12px; font-weight: 500; padding: 1px 7px; border-radius: 4px; background: var(--cf-blue-bg); color: var(--cf-blue); }
+  .examples { font-size: 13.5px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .examples code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; color: var(--text); }
+  details.more > summary { cursor: pointer; color: var(--cf-blue); font-size: 13px; list-style: none; width: max-content; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary::after { content: ' ▾'; }
+  details.more[open] > summary::after { content: ' ▴'; }
+  details.more[open] > summary { margin-bottom: 8px; }
+  .plist { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .plist li { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; padding: 2px 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line-soft); }
+  .none { color: var(--dim); font-size: 14px; }
+  /* ③ 바뀌는 것 — 묶음 제목(말) + 주소 목록 */
+  .diff { display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; }
+  .diff .dg { display: flex; flex-direction: column; gap: 3px; }
+  .diff .dh { font-weight: 600; }
+  .diff .dh b { font-weight: 400; color: var(--dim); margin-left: 4px; }
+  .diff .dh.add { color: var(--green); }
+  .diff .dh.del { color: var(--red); }
+  .diff .d { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; padding-left: 12px; overflow-wrap: anywhere; }
+  .diff .dnote { color: var(--dim); font-size: 13px; padding-left: 12px; margin-top: 2px; }
+  .diff details.more > summary { color: var(--text); font-size: 13.5px; font-weight: 600; }
+  .diff details.more > summary b { font-weight: 400; color: var(--dim); margin-left: 4px; }
+  .diff details.more > summary .lnk { font-weight: 400; color: var(--cf-blue); margin-left: 8px; }
+  .diff details.more > summary::after { content: none; }
+  .diff details.more .d { color: var(--dim); }
+
+  /* 아래 적용 줄 — 왼쪽 조건식 요약, 오른쪽 적용 */
+  .actbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0 20px; }
+  .actbar .grow { flex: 1; }
+  .actbar .applysub { color: var(--dim); font-size: 13.5px; white-space: nowrap; }
+  .actbar button { flex: none; white-space: nowrap; min-width: 96px; }
+  @media (max-width: 800px) {
+    .wrap { padding: 14px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
+    </svg>
+    Cloudflare Admin Toolkit
+  </span>
+  <span class="grow"></span>
+  <button class="tiny hide" id="btnOtp" title="로그인할 때 구글 OTP 6자리를 함께 받습니다">2단계 인증</button>
+  <button class="tiny hide" id="btnLogout">로그아웃</button>
+</div>
+
+<div class="app">
+<nav id="side" class="side"></nav>
+<main class="main">
+<div class="wrap">
+  <div class="iphead">
+    <h1>Challenge check</h1>
+    <div class="stats" id="cur"></div>
+    <div class="right">
+      <span id="freshness"></span>
+      <button id="btnReload" data-ico="refresh" title="지금 규칙을 다시 읽습니다">새로고침</button>
+    </div>
+  </div>
+  <div class="cfpath" title="같은 설정을 Cloudflare 대시보드에서 볼 수 있는 위치"><span class="cfp-k">Cloudflare</span><span class="cfp-v">[대상 존] <i>›</i> Security <i>›</i> Security rules <i>›</i> Custom rules</span></div>
+  <div class="lead">여기 적은 주소로 들어오는 방문자에게 먼저 <b>"사람인지 확인" 화면</b>을 보여 줍니다. 봇이 게시판 · 로그인 페이지를 긁어 가는 것을 막을 때 씁니다.</div>
+  <div class="status" id="status"></div>
+
+  <section class="box">
+    <div class="box-h"><span class="step">1</span> 지금 Cloudflare 에 적용됨 <span class="grow"></span>
+      <button class="ghost tiny" id="btnCurExpr" hidden>조건식 보기 ▾</button></div>
+    <div id="applied"></div>
+    <pre class="expr hide" id="curExpr"></pre>
+  </section>
+
+  <section class="box">
+    <div class="box-h"><span class="step">2</span> 챌린지할 주소 <span class="tag-in">입력</span> <span class="emsg" id="saveMsg"></span></div>
+    <div class="examples">
+      <span><code>example.com</code> 이 사이트 전체</span>
+      <span><code>example.com/admin</code> 이 경로로 시작하는 곳</span>
+      <span><code>/wp-login.php</code> 모든 사이트의 이 경로</span>
+    </div>
+    <textarea id="paths" spellcheck="false" autocomplete="off" placeholder="한 줄에 하나씩"></textarea>
+    <div class="bad-lines hide" id="badLines"></div>
+    <details class="more"><summary>입력 방법 더 보기</summary>
+      <div class="phint">
+          한 줄에 하나씩 씁니다. <code>example.com</code> = 그 호스트 전체 ·
+          <code>example.com/admin</code> = 그 호스트의 <code>/admin</code> 으로 시작하는 경로 ·
+          <code>/wp-login.php</code> = 대상 존의 모든 호스트의 그 경로. 주소창의 주소를 그대로 붙여 넣어도 됩니다 — <code>?</code> 뒤(파라미터)가 있으면 경로는 보지 않고 <b>도메인 + 파라미터</b>만 봅니다(파라미터 순서 상관없이 값이 모두 같으면 걸림). 적용하면 입력한 줄이 그대로 저장됩니다.
+        </div>
+    </details>
+  </section>
+
+  <section class="box">
+    <div class="box-h"><span class="step">3</span> 적용하면 바뀌는 것</div>
+    <div class="diff" id="diff"></div>
+    <details class="more" id="keepBox"><summary id="keepSum">경로로 못 바꾼 조건</summary>
+      <textarea id="keep" spellcheck="false" autocomplete="off" placeholder="경로로 바꿀 수 없는 조건 — 조건식 그대로 한 줄에 하나&#10;(http.request.uri.path contains &quot;/admin&quot;)"></textarea>
+      <div class="phint">
+          경로로 바꿀 수 없는 조건(대시보드에서 만든 <code>contains</code> 등)을 조건식 그대로 한 줄에 하나씩 둡니다. 지금 규칙에서 읽어 낸 것이 여기 들어가고, 적용하면 위 경로와 합쳐 <code>or</code> 로 잇습니다. 지우면 그 조건이 규칙에서 빠집니다.
+        </div>
+      <div class="bad-lines hide" id="badKeep"></div>
+    </details>
+  </section>
+
+  <div class="actbar">
+    <span class="emsg" id="emsg"></span>
+    <span class="grow"></span>
+    <span class="applysub" id="applySub"></span>
+    <button class="primary" id="btnApply" data-ico="check" disabled>적용</button>
+  </div>
+
+  <details class="more" style="margin-bottom:24px"><summary>대시보드용 조건식 보기 (Edit expression)</summary>
+    <div class="box" style="margin:0">
+      <div class="box-h">Cloudflare 대시보드 Edit expression 에 그대로 붙일 수 있는 식 <span class="grow"></span><button class="ghost tiny" id="btnCopy" data-ico="copy">복사</button></div>
+      <pre class="expr" id="expr" tabindex="0" title="누르고 Ctrl+A 하면 조건식만 선택됩니다"></pre>
+    </div>
+  </details>
+</div>
+</main>
+</div>
+
+<script type="module">
+import { $, el, setBusyCheck, askConfirm } from '/shell.js';
+
+const state = { zone: '', rule: null, canEdit: false, busy: false, loaded: false };
+setBusyCheck(() => state.busy);
+
+async function api(path, opt) {
+  const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt || {}));
+  if (r.status === 401) { location.href = '/login'; throw new Error('세션이 만료되었습니다.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.message || ('HTTP ' + r.status));
+  return j;
+}
+// 제목 줄 오른쪽 — 읽는 · 적용하는 동안은 콘솔 모양, 끝나면 '조회 HH:MM'. 자세한 결과는 설명 아래 한 줄(status)
+const setFresh = (t, busy) => { const f = $('#freshness'); f.textContent = t || ''; f.title = ''; f.classList.toggle('console', !!busy); };
+const stamp = () => { const d = new Date(); setFresh('조회 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')); $('#freshness').title = '규칙을 읽은 시각 ' + d.toLocaleString('ko-KR', { hour12: false }); };
+const setStatus = (t, cls) => { const s = $('#status'); s.textContent = t || ''; s.className = 'status' + (cls ? ' ' + cls : ''); };
+const normExpr = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+// ── 입력 한 줄 → { host, path, params } ──────────────────────
+// host 만 = 호스트 전체 · host + 경로 = 그 호스트의 그 경로 · 경로만 = 모든 호스트의 그 경로
+// ? 뒤(쿼리)가 있으면 경로는 보지 않고 도메인 + 파라미터만 본다 (순서 상관없이 파라미터마다 값이 같으면)
+function toHost(h) {
+  try { const u = new URL('http://' + h); return u.hostname.replace(/\.$/, ''); } catch { return null; }
+}
+function parseLine(raw) {
+  let s = raw.trim().replace(/^https?:\/\//i, '');
+  if (!s || s.startsWith('#')) return null;
+  s = s.split('#')[0]; // # 뒤는 서버로 안 감
+  const qi = s.indexOf('?');
+  const query = qi === -1 ? '' : s.slice(qi + 1);
+  if (qi !== -1) s = s.slice(0, qi);
+  if (/["\\\s]/.test(s)) return { bad: raw.trim(), why: '따옴표 · 공백은 쓸 수 없음' };
+  let host = '', path = '';
+  if (s.startsWith('/')) path = s;
+  else {
+    const i = s.indexOf('/');
+    host = toHost(i === -1 ? s : s.slice(0, i));
+    if (!host || !host.includes('.')) return { bad: raw.trim(), why: '호스트 이름이 아님' };
+    path = i === -1 ? '' : s.slice(i);
+  }
+  if (path === '/') path = '';
+  if (query) {
+    const params = [...new URLSearchParams(query)].filter(([k]) => k);
+    if (params.some(([k, v]) => /["\\]/.test(k + v))) return { bad: raw.trim(), why: '파라미터에 따옴표는 쓸 수 없음' };
+    if (params.length) return { host, path: '', params };
+  }
+  if (!host && !path) return null;
+  return { host, path, params: [] };
+}
+const itemKey = (p) => p.host + '\t' + p.path + '\t' + p.params.map((x) => x.join('=')).join('&');
+function readInput() {
+  const items = [], bad = [], seen = new Set();
+  for (const line of $('#paths').value.split('\n')) {
+    const p = parseLine(line);
+    if (!p) continue;
+    if (p.bad) { bad.push(p); continue; }
+    const k = itemKey(p);
+    if (!seen.has(k)) { seen.add(k); items.push(p); }
+  }
+  return { items, bad };
+}
+// 저장은 입력한 그대로(빈 줄 · 순서 포함)
+const inputLines = () => $('#paths').value.split('\n');
+
+// ── 조건식 나누기 ─────────────────────────────────────────
+// 맨 바깥의 or(또는 ||)로 나눈다. 따옴표 · 괄호 · {} · [] 안은 건드리지 않고, 따옴표 밖 공백은 한 칸으로 줄인다
+function splitTop(expr) {
+  const s = String(expr || ''), out = [];
+  let cur = '', depth = 0, inStr = false;
+  const isWs = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      cur += c;
+      if (c === '\\' && i + 1 < s.length) { cur += s[++i]; continue; }
+      if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; cur += c; continue; }
+    if (isWs(c)) { if (cur && !cur.endsWith(' ')) cur += ' '; continue; }
+    if (depth === 0) {
+      if (c === '|' && s[i + 1] === '|') { out.push(cur); cur = ''; i++; continue; }
+      const prev = i === 0 ? ' ' : s[i - 1], next = s[i + 2];
+      if (s.slice(i, i + 2).toLowerCase() === 'or' && (isWs(prev) || prev === ')') && (next === undefined || isWs(next) || next === '(')) {
+        out.push(cur); cur = ''; i++; continue;
+      }
+    }
+    if (c === '(' || c === '{' || c === '[') depth++;
+    else if (c === ')' || c === '}' || c === ']') depth--;
+    if (depth < 0) return { terms: [], ok: false };
+    cur += c;
+  }
+  out.push(cur);
+  return { terms: out.map((t) => t.trim()).filter(Boolean), ok: depth === 0 && !inStr };
+}
+// 전체를 감싼 괄호를 벗긴다: (a and b) → a and b · (a) and (b) 는 그대로
+function stripOuter(t) {
+  t = String(t || '').trim();
+  for (;;) {
+    if (!(t.startsWith('(') && t.endsWith(')'))) return t;
+    let depth = 0, inStr = false, close = -1;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (inStr) { if (c === '\\') i++; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '(') depth++;
+      else if (c === ')' && --depth === 0) { close = i; break; }
+    }
+    if (close !== t.length - 1) return t;
+    t = t.slice(1, -1).trim();
+  }
+}
+// 지금 규칙 → { 경로 줄, 그대로 둘 조건 }. 조건 하나씩 보고, 경로로 바꿀 수 있으면 경로로 · 아니면 식 그대로
+function ruleToInput(expr) {
+  const lines = [], keep = [];
+  const walk = (t) => {
+    const inner = stripOuter(t);
+    const sub = splitTop(inner).terms;
+    if (sub.length > 1) { sub.forEach(walk); return; }
+    if (!inner) return;
+    const ls = exprToLines('(' + inner + ')');
+    if (ls && ls.length && ls.every((l) => { const p = parseLine(l); return p && !p.bad; })) lines.push(...ls);
+    else keep.push(inner);
+  };
+  splitTop(expr).terms.forEach(walk);
+  return { lines, keep };
+}
+function readKeep() {
+  const keep = [], bad = [], seen = new Set();
+  for (const raw of $('#keep').value.split('\n')) {
+    const r = splitTop(raw);
+    if (!raw.trim()) continue;
+    if (!r.ok || !r.terms.length) { bad.push(raw.trim()); continue; }
+    const k = stripOuter(r.terms.length > 1 ? raw.trim() : r.terms[0]);
+    if (!seen.has(k)) { seen.add(k); keep.push(k); }
+  }
+  return { keep, bad };
+}
+const keepLines = () => $('#keep').value.split('\n');
+const currentExpr = () => buildExpr(readInput().items, readKeep().keep);
+
+// ── 조건식 만들기 · 읽기 ──────────────────────────────────
+// or 앞에서 줄을 바꾼다. 호스트 전체는 한 조건(http.host in {…})으로 묶고, 나머지는 한 줄에 조건 하나
+const q = (s) => '"' + s + '"';
+const PATH_FN = (p) => 'starts_with(http.request.uri.path, ' + q(p) + ')';
+const ARG_FN = ([k, v]) => 'any(http.request.uri.args[' + q(k) + '][*] eq ' + q(v) + ')';
+function buildExpr(items, keep) {
+  const hosts = items.filter((x) => x.host && !x.path && !x.params.length).map((x) => x.host);
+  const parts = [];
+  if (hosts.length) parts.push('(http.host in {' + hosts.map(q).join(' ') + '})');
+  // 파라미터가 같은 줄끼리 묶어 도메인만 http.host in {…} 로 모은다 (도메인 없는 줄이 있으면 그 묶음은 모든 호스트)
+  const groups = new Map();
+  for (const x of items.filter((x) => x.params.length)) {
+    const k = x.params.map((p) => p.join('=')).join('&');
+    if (!groups.has(k)) groups.set(k, { params: x.params, hosts: [], all: false });
+    const g = groups.get(k);
+    if (!x.host) g.all = true; else if (!g.hosts.includes(x.host)) g.hosts.push(x.host);
+  }
+  for (const g of groups.values()) {
+    const hc = g.all ? '' : g.hosts.length === 1 ? 'http.host eq ' + q(g.hosts[0]) + ' and ' : 'http.host in {' + g.hosts.map(q).join(' ') + '} and ';
+    parts.push('(' + hc + g.params.map(ARG_FN).join(' and ') + ')');
+  }
+  for (const x of items.filter((x) => x.host && x.path)) parts.push('(http.host eq ' + q(x.host) + ' and ' + PATH_FN(x.path) + ')');
+  for (const x of items.filter((x) => !x.host && x.path)) parts.push('(' + PATH_FN(x.path) + ')');
+  for (const k of keep || []) parts.push('(' + stripOuter(k) + ')');
+  return parts.join('\nor ');
+}
+// 지금 규칙 → 입력 줄 (저장해 둔 입력이 없거나 규칙이 그 뒤에 바뀌었을 때만 쓴다).
+// 이 화면이 만든 모양(+ 대시보드의 'Hostname is in')만 읽는다. 못 읽는 조건이 있으면 null
+function exprToLines(expr) {
+  let rest = String(expr || '');
+  const lines = [];
+  // 정규식 조각 — 문자열 이스케이프 실수를 피하려고 정규식 그대로 쓰고 .source 로 잇는다
+  const OPEN = /\(\s*/.source, CLOSE = /\s*\)/.source, AND = /\s+and\s+/.source;
+  const HOST = /http\.host\s+eq\s+"([^"]+)"/.source;
+  const PATH = /starts_with\(\s*http\.request\.uri\.path\s*,\s*"([^"]+)"\s*\)/.source;
+  const ARG = /any\(\s*http\.request\.uri\.args\["(?:[^"]+)"\]\[\*\]\s+eq\s+"(?:[^"]*)"\s*\)/.source; // 묶음 찾기용 (값은 아래 ARG1)
+  const ARG1 = /any\(\s*http\.request\.uri\.args\["([^"]+)"\]\[\*\]\s+eq\s+"([^"]*)"\s*\)/g;
+  const take = (re, fn) => { rest = rest.replace(re, (...m) => { fn(m); return ' '; }); };
+  take(/\(\s*http\.host\s+in\s+\{([^}]*)\}\s*\)/g, (m) => { for (const t of m[1].match(/"[^"]+"/g) || []) lines.push(t.slice(1, -1)); });
+  const HOSTS = /http\.host\s+in\s+\{([^}]*)\}/.source;
+  take(new RegExp(OPEN + '(?:' + HOST + AND + '|' + HOSTS + AND + ')?(' + ARG + '(?:' + AND + ARG + ')*)' + CLOSE, 'g'), (m) => {
+    const ps = '/?' + [...m[3].matchAll(ARG1)].map((a) => a[1] + '=' + a[2]).join('&');
+    const hs = m[1] ? [m[1]] : m[2] ? (m[2].match(/"[^"]+"/g) || []).map((t) => t.slice(1, -1)) : [''];
+    for (const h of hs) lines.push(h + ps);
+  });
+  take(new RegExp(OPEN + HOST + AND + PATH + CLOSE, 'g'), (m) => lines.push(m[1] + m[2]));
+  take(new RegExp(OPEN + PATH + CLOSE, 'g'), (m) => lines.push(m[1]));
+  take(/\(\s*http\.host\s+eq\s+"([^"]+)"\s*\)/g, (m) => lines.push(m[1]));
+  const left = rest.replace(/\bor\b/g, '').replace(/[()\s]/g, '');
+  return left ? null : lines;
+}
+
+// ── 화면 ────────────────────────────────────────────────
+// 지금 적용된 규칙 → 경로 목록 (조건식은 '조건식 보기' 안에)
+let applied = { lines: [], keep: [] };
+function renderCur() {
+  const box = $('#cur'); box.innerHTML = '';
+  const r = state.rule;
+  const pre = $('#curExpr'), list = $('#applied');
+  list.innerHTML = '';
+  applied = r ? ruleToInput(r.expression) : { lines: [], keep: [] };
+  $('#btnCurExpr').hidden = !r;
+  if (!state.loaded) { pre.textContent = ''; return; }
+  box.append(el('span', 'dim', state.zone));
+  if (!r) {
+    box.append(el('span', 'chip', '없음'));
+    list.append(el('div', 'none', '아직 없습니다. 아래에 주소를 넣고 적용하면 새로 만듭니다.'));
+    pre.textContent = '';
+    return;
+  }
+  const okAct = r.action === 'managed_challenge';
+  box.append(el('span', r.enabled && okAct ? 'chip ok' : 'chip warn', r.enabled ? (okAct ? '켜짐' : '동작 다름: ' + r.action) : '꺼짐'));
+  box.append(el('span', 'dim', '· ' + r.order + '번째 규칙'));
+  if (applied.lines.length) {
+    const ul = el('ul', 'plist');
+    for (const l of applied.lines) ul.append(el('li', null, l));
+    list.append(ul);
+  } else list.append(el('div', 'none', '주소로 된 조건이 없습니다.'));
+  if (applied.keep.length) list.append(el('div', 'none', '+ 경로로 못 바꾼 조건 ' + applied.keep.length + '개'));
+  pre.textContent = r.expression.replace(/\s+or\s+/g, '\nor ');
+}
+$('#btnCurExpr').onclick = () => {
+  const p = $('#curExpr'); p.classList.toggle('hide');
+  $('#btnCurExpr').textContent = p.classList.contains('hide') ? '조건식 보기 ▾' : '조건식 접기 ▴';
+};
+// ③ 바뀌는 것 — 지금 적용된 주소 · 조건과 입력을 비교
+// 보여 줄 때는 모두 같은 모양: https:// · # 뒤 · 끝의 / 를 뗀다
+const showAddr = (s) => String(s).trim().replace(/^https?:\/\//i, '').split('#')[0].replace(/\/$/, '');
+function diffOf(items, keep) {
+  const curItems = new Map();
+  for (const l of applied.lines) { const p = parseLine(l); if (p && !p.bad) curItems.set(itemKey(p), showAddr(l)); }
+  const inItems = new Map();
+  for (const line of $('#paths').value.split('\n')) { const p = parseLine(line); if (p && !p.bad && !inItems.has(itemKey(p))) inItems.set(itemKey(p), showAddr(line)); }
+  const add = [...inItems].filter(([k]) => !curItems.has(k)).map(([, v]) => v);
+  const del = [...curItems].filter(([k]) => !inItems.has(k)).map(([, v]) => v);
+  const sameList = [...inItems].filter(([k]) => curItems.has(k)).map(([, v]) => v);
+  const same = sameList.length;
+  const ck = new Set(applied.keep.map((k) => normExpr(stripOuter(k))));
+  const nk = new Set(keep.map((k) => normExpr(stripOuter(k))));
+  const keepAdd = [...nk].filter((k) => !ck.has(k)).length, keepDel = [...ck].filter((k) => !nk.has(k)).length;
+  return { add, del, same, sameList, keepAdd, keepDel };
+}
+function render() {
+  const { items, bad } = readInput();
+  const kp = readKeep();
+  const expr = buildExpr(items, kp.keep);
+  const pre = $('#expr');
+  pre.textContent = expr || '주소를 입력하면 여기에 조건식이 만들어집니다';
+  pre.classList.toggle('empty', !expr);
+  const bl = $('#badLines');
+  bl.classList.toggle('hide', !bad.length);
+  bl.textContent = bad.length ? '빠진 줄 ' + bad.length + '개 — ' + bad.map((b) => b.bad + ' (' + b.why + ')').join(' · ') : '';
+  const bk = $('#badKeep');
+  bk.classList.toggle('hide', !kp.bad.length);
+  bk.textContent = kp.bad.length ? '빠진 줄 ' + kp.bad.length + '개 (괄호 · 따옴표 짝이 안 맞음) — ' + kp.bad.join(' · ') : '';
+
+  const same = !!state.rule && state.rule.enabled && state.rule.action === 'managed_challenge' && normExpr(state.rule.expression) === normExpr(expr);
+  const m = $('#emsg');
+  m.className = 'emsg';
+  if (!expr) m.textContent = '';
+  else if (expr.length > 4000) { m.textContent = expr.length.toLocaleString() + '자 — 4,000자를 넘어 적용할 수 없습니다'; m.classList.add('bad'); }
+  else if (same) { m.textContent = '지금 적용된 것과 같습니다'; m.classList.add('ok'); }
+  else m.textContent = '';
+
+  // ③ 바뀌는 것
+  const df = diffOf(items, kp.keep);
+  const dbox = $('#diff');
+  const sameOpen = !!dbox.querySelector('details.same[open]'); // 입력할 때마다 다시 그려도 펼친 상태 유지
+  dbox.innerHTML = '';
+  const group = (cls, title, list, note) => {
+    const g = el('div', 'dg');
+    const h = el('div', 'dh ' + cls, title); h.append(el('b', null, list.length + '개'));
+    g.append(h);
+    for (const a of list) g.append(el('div', 'd', a));
+    if (note) g.append(el('div', 'dnote', note));
+    dbox.append(g);
+  };
+  if (df.add.length) group('add', '새로 챌린지함', df.add);
+  if (df.del.length) group('del', '챌린지 안 함 (빠짐)', df.del, '빠지는 주소는 적용하면 더 이상 확인 화면이 뜨지 않습니다');
+  if (df.keepAdd || df.keepDel) dbox.append(el('div', 'dnote', '경로로 못 바꾼 조건 — ' + [df.keepAdd ? '새로 ' + df.keepAdd + '개' : '', df.keepDel ? '빠짐 ' + df.keepDel + '개' : ''].filter(Boolean).join(' · ')));
+  const nChange = df.add.length + df.del.length + df.keepAdd + df.keepDel;
+  if (!nChange) dbox.append(el('div', 'none', state.loaded ? '바뀌는 것이 없습니다.' : ''));
+  if (df.same) {
+    const d = el('details', 'more same'); d.open = sameOpen;
+    const s = el('summary', null, '그대로'); s.append(el('b', null, df.same + '개'), el('span', 'lnk', sameOpen ? '목록 접기 ▴' : '목록 보기 ▾'));
+    d.addEventListener('toggle', () => { s.querySelector('.lnk').textContent = d.open ? '목록 접기 ▴' : '목록 보기 ▾'; });
+    d.append(s);
+    for (const a of df.sameList) d.append(el('div', 'd', a));
+    dbox.append(d);
+  }
+  $('#keepSum').textContent = '경로로 못 바꾼 조건 ' + kp.keep.length + '개 — 그대로 둠';
+  $('#keepBox').hidden = !kp.keep.length && !$('#keepBox').open && !kp.bad.length;
+
+  const can = state.loaded && state.canEdit && !state.busy && expr && expr.length <= 4000 && !same;
+  $('#btnApply').textContent = !state.rule ? '새로 만들어 적용' : nChange ? nChange + '개 바꿔서 적용' : '적용';
+  $('#btnApply').disabled = !can;
+  $('#applySub').textContent = !state.canEdit && state.loaded ? '관리자만 적용할 수 있습니다' : '';
+}
+
+async function load(keepInput) {
+  setFresh('불러오는 중', true); setStatus('');
+  try {
+    const d = await api('/api/challenge');
+    if (d.unset) { setFresh(''); setStatus(d.message, 'bad'); return; }
+    state.zone = d.zone; state.rule = d.rule; state.canEdit = !!d.canEdit; state.loaded = true;
+    stamp();
+    if (!keepInput) {
+      // 저장해 둔 입력이 있으면 입력한 그대로 보여 준다. 없을 때만(처음) 지금 규칙을 조건 하나씩 나눠
+      // 경로로 바꿀 수 있는 건 경로 칸에, 나머지는 '그대로 둘 조건' 칸에 식 그대로 넣는다
+      const sv = d.saved;
+      const fromSaved = !!(sv && Array.isArray(sv.lines));
+      const inp = fromSaved ? { lines: sv.lines, keep: sv.keep || [] }
+        : d.rule ? ruleToInput(d.rule.expression) : { lines: [], keep: [] };
+      $('#paths').value = inp.lines.join('\n');
+      $('#keep').value = inp.keep.join('\n');
+      if (fromSaved) {
+        const differs = d.rule && normExpr(currentExpr()) !== normExpr(d.rule.expression);
+        setStatus('저장한 입력을 불러왔습니다' + (differs ? ' — 지금 규칙에는 아직 적용 안 됨' : ''), differs ? 'warn' : '');
+        showSaved(sv.at);
+      } else if (d.rule) setStatus('지금 규칙에서 경로 ' + inp.lines.length + '줄' + (inp.keep.length ? ', 경로로 못 바꾼 조건 ' + inp.keep.length + '개' : '') + '를 읽었습니다');
+    }
+  } catch (e) {
+    setFresh(''); setStatus('읽기 실패 — ' + e.message, 'bad');
+  }
+  renderCur(); render(); growPaths();
+}
+
+// 챌린지할 경로 · 그대로 둘 조건 — 줄이 늘면 입력칸도 같이 늘어난다 (최소 높이는 CSS)
+function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+function growPaths() { grow($('#paths')); grow($('#keep')); }
+// 입력 자동 저장 — 입력을 멈추고 1초 뒤 D1 에 그대로 저장 (규칙은 적용을 눌러야 바뀜)
+let saveTimer = null;
+function showSaved(at) {
+  const m = $('#saveMsg');
+  m.className = 'emsg ok';
+  m.textContent = at ? '저장됨 ' + new Date(at).toLocaleTimeString() : '';
+}
+async function saveInput() {
+  saveTimer = null;
+  if (!state.canEdit) return;
+  const m = $('#saveMsg');
+  try {
+    const d = await api('/api/challenge/save', { method: 'POST', body: JSON.stringify({ lines: inputLines(), keep: keepLines() }) });
+    showSaved(d.at);
+  } catch (e) { m.className = 'emsg bad'; m.textContent = '저장 실패 — ' + e.message; }
+}
+function queueSave() {
+  if (!state.loaded || !state.canEdit) return;
+  const m = $('#saveMsg'); m.className = 'emsg'; m.textContent = '저장 중…';
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveInput, 1000);
+}
+// 1초 안에 창을 닫아도 저장되게
+addEventListener('pagehide', () => {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  navigator.sendBeacon('/api/challenge/save', new Blob([JSON.stringify({ lines: inputLines(), keep: keepLines() })], { type: 'application/json' }));
+});
+$('#paths').oninput = () => { grow($('#paths')); render(); queueSave(); };
+$('#keep').oninput = () => { grow($('#keep')); render(); queueSave(); };
+// 처음 그릴 때 · 창 크기가 바뀔 때 너비가 달라지면 줄바꿈이 달라지므로 높이를 다시 맞춘다
+let lastW = 0;
+new ResizeObserver(() => { const w = $('#paths').offsetWidth; if (w && w !== lastW) { lastW = w; growPaths(); } }).observe($('#paths'));
+// Edit expression — 누르면(포커스) Ctrl+A 가 페이지 전체가 아니라 조건식만 고른다
+$('#expr').addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    const r = document.createRange(); r.selectNodeContents($('#expr'));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+});
+$('#btnCopy').onclick = async () => {
+  const expr = currentExpr();
+  if (!expr) return;
+  try { await navigator.clipboard.writeText(expr); $('#btnCopy').textContent = '복사됨'; }
+  catch { $('#btnCopy').textContent = '복사 실패'; }
+  setTimeout(() => { $('#btnCopy').textContent = '복사'; }, 1500);
+};
+$('#btnApply').onclick = async () => {
+  const expr = currentExpr();
+  if (!expr) return;
+  if (!(await askConfirm({
+    title: 'Challenge check 적용', ok: '적용',
+    lead: state.rule ? '입력한 주소로 Challenge check 규칙을 바꿉니다.' : 'Challenge check 규칙을 새로 만듭니다.',
+    facts: (() => { const d = diffOf(readInput().items, readKeep().keep); return [['새로 챌린지함', d.add.length + '개'], ['챌린지 안 함 (빠짐)', d.del.length + '개'], ['그대로', d.same + '개'], ['동작', '사람인지 확인 (Managed Challenge)']]; })(),
+    code: expr,
+    notes: ['다른 규칙(Scan check · Crawler check 등)은 순서까지 그대로 둡니다.'],
+  }))) return;
+  state.busy = true; render(); setFresh('적용 중', true);
+  try {
+    const d = await api('/api/challenge/apply', { method: 'POST', body: JSON.stringify({ expression: expr, lines: inputLines(), keep: keepLines() }) });
+    if (d.rule) state.rule = d.rule;
+    stamp();
+    setStatus(d.changed ? (d.created ? '적용 완료 — 규칙을 새로 만들었습니다' : '적용 완료 — 조건식을 바꿨습니다') : '바뀐 것 없음 — 지금 규칙과 같습니다', d.changed ? 'ok' : '');
+  } catch (e) {
+    stamp();
+    setStatus('적용 실패 — ' + e.message, 'bad');
+  } finally {
+    state.busy = false; renderCur(); render();
+  }
+};
+$('#btnReload').onclick = () => { if (!state.busy) load(true); };
+
+load(false);
+</script>
+</body>
+</html>

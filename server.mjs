@@ -42,6 +42,7 @@ if (!config.token) config.token = process.env.CF_API_TOKEN || '';
 // IP Rule — 따로 둔 토큰(ipToken)이 없으면 도메인 토큰을 쓴다
 if (!config.ipToken) config.ipToken = process.env.CF_IP_TOKEN || config.token;
 if (config.ipPairZoneName === undefined) config.ipPairZoneName = '';
+if (config.challengeZone === undefined) config.challengeZone = '';
 if (config.ipRateBudget === undefined) config.ipRateBudget = 900;
 if (!config.otpIssuer) config.otpIssuer = 'CF Admin'; // 설정 메뉴의 기본값 표시용 (로컬은 OTP 가 없음)
 

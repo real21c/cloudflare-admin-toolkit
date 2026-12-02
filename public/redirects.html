@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Redirects · Cloudflare Admin Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
+<link rel="stylesheet" href="/shell.css">
+<style>
+  /* IP Rules 와 같은 틀 — 제목 줄 · 위치 · 안내(단계 칸) · 목록 정보 · 트리 (2026-12-01) */
+  .iphead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .iphead h1 { margin: 0; }
+  .stats { color: var(--dim); font-size: 14px; }
+  .stats b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; flex-wrap: wrap; justify-content: flex-end; }
+  .iphead .right > * { flex: none; white-space: nowrap; }
+  #freshness.busy {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px;
+    background: #0b0b0b; color: #fff; border: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+
+  /* 안내 — 한 줄 설명 + 단계 칸 */
+  .guide { margin: 0 0 12px; font-size: 14px; }
+  .glead { margin: 0 0 8px; }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none;
+    background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .steps li { background: var(--panel); padding: 10px 14px; min-width: 0; }
+  .steps li > i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px;
+    border: 1px solid var(--cf-blue); border-radius: 50%; color: var(--cf-blue); font-style: normal; font-size: 12px; font-weight: 600; vertical-align: 1px; }
+  .steps li > b { font-weight: 600; }
+  .steps li > span { display: block; margin-top: 6px; color: var(--dim); font-size: 13px; line-height: 1.7; }
+  .steps em { font-style: normal; }
+  .steps .mb { display: inline-block; padding: 0 7px; line-height: 22px; border: 1px solid var(--btn-line); border-radius: 6px;
+    background: var(--btn-bg); color: var(--btn-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .steps .chip { margin: 0; }
+  @media (max-width: 1000px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+
+  /* 목록 정보 줄 · 결과 줄 */
+  .linfo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin: 0 0 10px; }
+  .linfo .k { color: var(--dim); }
+  .linfo code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; }
+  .linfo .lbtn { height: 26px; padding: 0 9px; font-size: 12.5px; border-radius: 6px; font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-weight: 500; }
+  .linfo .lbtn.cur { border-color: var(--cf-blue); color: var(--cf-blue); }
+  .rstat { font-size: 14px; margin: 0 0 10px; }
+  .rstat:empty { display: none; }
+  .rstat.ok { color: var(--green); }
+  .rstat.bad { color: var(--red); }
+  .rstat.warn { color: var(--amber); }
+  .nsbox { font-size: 14px; margin: 0 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .nsbox:empty { display: none; }
+  .nsbox b { font-weight: 600; }
+  .nsbox code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13.5px; margin-right: 10px; }
+  .perm { font-size: 14px; color: var(--red); margin: 0 0 12px; line-height: 1.7; }
+  .perm:empty { display: none; }
+  .perm code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; color: var(--text); }
+
+  /* 도구 줄 */
+  .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+  .tools input[type=text] { width: 320px; max-width: 100%; }
+  .tools .grow { flex: 1; }
+  .tools button { white-space: nowrap; }
+
+  /* 트리 — 두 칸: 왼쪽 도착 · 오른쪽 출발 줄. 선은 도착 묶음 사이에만 (2026-12-01 "눈 아프다") */
+  .tree { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+  .rgrp { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+  .tree > * + * { border-top: 1px solid var(--line); }
+  /* 왼쪽 칸 — 이름 · 개수 | 버튼 둘 (버튼은 늘 오른쪽 끝 첫 줄, 이름이 길면 이름만 줄바꿈) */
+  .gl { padding: 7px 14px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+  .gl .gt { min-width: 0; }
+  .gl .gt .gcnt { margin-left: 6px; }
+  .gl .gb { display: flex; gap: 4px; }
+  .gl .gname { font-weight: 600; font-size: 14px; line-height: 22px; overflow-wrap: break-word; min-width: 0; }
+  .gl .gcnt { color: var(--dim); font-size: 12.5px; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gl .gadd { height: 22px; padding: 0 8px; font-size: 12px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
+  .rgrp:hover .gadd, .rgrp:focus-within .gadd { visibility: visible; }
+  @media (hover: none) { .gl .gadd { visibility: visible; } }
+  .gl .gcopy { height: 22px; padding: 0 8px; font-size: 12px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
+  .rgrp:hover .gcopy, .rgrp:focus-within .gcopy { visibility: visible; }
+  @media (hover: none) { .gl .gcopy { visibility: visible; } }
+  .gr { min-width: 0; padding: 0 0 2px; }
+  .row .act { text-align: right; }
+  .row .rcopy { flex: none; align-self: center; height: 22px; padding: 0 8px; font-size: 12px; border-radius: 6px; white-space: nowrap; visibility: hidden; } /* 도메인 바로 옆 — 자리는 늘 잡아 둬서 메모가 밀리지 않음 */
+  .row:hover .rcopy, .row:focus-within .rcopy { visibility: visible; }
+  @media (hover: none) { .row .rcopy { visibility: visible; } }
+  .ecopy { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--dim); }
+  .ecopy b { color: var(--amber); font-weight: 600; }
+  .ed textarea { width: 100%; min-height: 84px; resize: vertical; font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13.5px;
+    border: 1px solid var(--btn-line); border-radius: 8px; background: transparent; color: var(--text); padding: 7px 10px; line-height: 1.6; }
+  .ed textarea:focus-visible { outline: 2px solid var(--cf-blue); outline-offset: -1px; }
+  .plan .ph { color: var(--text); font-weight: 600; padding-top: 12px; }
+  .row { display: grid; grid-template-columns: 16px minmax(200px, 1.7fr) minmax(0, .8fr) 190px 36px 130px;
+    align-items: center; gap: 10px; padding: 7px 14px 7px 0; font-size: 14px; line-height: 22px; cursor: pointer; min-width: 0; }
+  .row:hover { background: var(--line-soft); }
+  /* 입력 칸 바탕 — 파랑 대신 무채색, 목록 바탕과 확실히 다른 한 단 (2026-12-01) */
+  :root { --ed-bg: #eceef1; --ed-line: #c9ccd1; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ed-bg: #171717; --ed-line: #4a4a4a; } }
+  :root[data-theme="dark"] { --ed-bg: #171717; --ed-line: #4a4a4a; }
+  .row.open { background: var(--ed-bg); }
+  .row.open .sh { font-weight: 600; }
+  .row .br { color: var(--dimmer); font-size: 14px; }
+  /* 출발 — 도메인 + 메모 한 줄 (메모는 넘치면 … , 전체는 마우스를 올리면) */
+  .row .src { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .row .src .sh { flex: 0 1 auto; overflow-wrap: anywhere; min-width: 0; }
+  .row .src small { flex: 1 1 0; min-width: 0; color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .to { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
+  .row .kind { font-size: 13px; color: var(--dim); white-space: nowrap; }
+  .row .kind small { color: var(--dimmer); font-size: 12px; margin-left: 6px; }
+  .row .st { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .row .dns { text-align: right; white-space: nowrap; }
+  .row .chip { margin: 0; }
+  .na { color: var(--dimmer); }
+  .tempty { padding: 36px; text-align: center; color: var(--dim); font-size: 14px; }
+
+  /* 편집 칸 — 줄 바로 아래 펼침 */
+  /* 입력 칸 — 연한 파란 바탕 + 위아래 얇은 선 (어디까지가 입력인지 보이게). 고치는 줄도 같은 바탕이라 한 덩어리 */
+  .ed { padding: 10px 14px 14px 26px; background: var(--ed-bg); border-bottom: 1px solid var(--ed-line); }
+  .ed:not(.row.open + .ed) { border-top: 1px solid var(--ed-line); }
+  .row.open { box-shadow: inset 0 1px 0 var(--ed-line); }
+  .tree > .ed { padding-left: 14px; border-top: 0; }
+  .ed input[type=text], .ed textarea { background: var(--panel); }
+  .ed .f { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 8px 12px; max-width: 980px; }
+  .ed .f > label { color: var(--dim); font-size: 13px; }
+  .ed input[type=text] { width: 100%; font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13.5px; }
+  .ed input[readonly] { color: var(--dim); background: transparent; }
+  .gr > .ed:last-child { border-bottom: 0; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+  .seg button.cur { border-color: var(--cf-blue); color: var(--cf-blue); }
+  .seg button small { font-weight: 400; color: var(--dim); margin-left: 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+  .opts label small { color: var(--dim); }
+  .ehint { color: var(--dim); font-size: 12.5px; }
+  .ebar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; max-width: 980px; }
+  .ebar .grow { flex: 1; }
+  .ebar button { white-space: nowrap; }
+  .eerr { color: var(--red); font-size: 13.5px; }
+
+  /* 확인 창 안 — 할 일 줄 */
+  .plan { border-top: 1px solid var(--line-soft); margin: 4px 0 0; }
+  .plan div { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; }
+  .plan div > span:first-child { color: var(--dim); width: 64px; flex: none; }
+  .plan div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .plan .bad { color: var(--red); }
+  .plan .new { color: var(--amber); }
+  .dchk { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; cursor: pointer; }
+
+  @media (max-width: 1000px) {
+    .rgrp { grid-template-columns: 270px minmax(0, 1fr); }
+    .row { grid-template-columns: 16px minmax(0, 1fr) auto 32px; row-gap: 2px; }
+    .row .to { grid-column: 2 / -1; grid-row: 2; }
+    .row .to:empty { display: none; }
+    .row .dns { grid-column: 2 / -1; grid-row: 3; text-align: left; }
+    .row .dns:empty { display: none; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 10px; }
+    .rgrp { grid-template-columns: minmax(0, 1fr); }
+    .gl { padding: 8px 10px 2px; }
+    .row { grid-template-columns: 16px minmax(0, 1fr) 32px; padding: 6px 10px; }
+    .row .kind { grid-column: 2 / -1; grid-row: 3; }
+    .row .to { grid-row: 2; }
+    .row .dns { grid-row: 4; }
+    .ed, .tree > .ed { padding: 10px; }
+    .ed .f { grid-template-columns: minmax(0, 1fr); }
+    .tools input[type=text] { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
+    </svg>
+    Cloudflare Admin Toolkit
+  </span>
+  <span class="grow"></span>
+  <button class="tiny hide" id="btnOtp">2단계 인증</button>
+  <button class="tiny hide" id="btnLogout">로그아웃</button>
+</div>
+
+<div class="app">
+<nav id="side" class="side"></nav>
+<main class="main">
+<div class="wrap">
+  <div class="iphead">
+    <h1>Bulk Redirects</h1>
+    <div class="stats">도착 <b id="cntGrp">-</b> · 리다이렉트 <b id="cntItem">-</b></div>
+    <div class="right">
+      <span id="freshness" class="busy">불러오는 중</span>
+      <button id="btnReload" data-ico="refresh" title="목록과 각 출발 도메인의 DNS 를 다시 읽습니다">새로고침</button>
+    </div>
+  </div>
+  <div class="cfpath" title="같은 설정을 Cloudflare 대시보드에서 볼 수 있는 위치"><span class="cfp-k">Cloudflare</span><span class="cfp-v">계정 <i>›</i> Bulk Redirects <i>›</i> Bulk Redirect Lists</span></div>
+
+  <div class="guide">
+    <p class="glead">다른 도메인으로 들어온 사람을 대표 주소로 보내는 곳. 아래 목록은 <b>보내는 곳(도착)</b>마다 묶었고, 그 아래 줄이 <b>들어오는 도메인(출발)</b>입니다.</p>
+    <ol class="steps">
+      <li><i>1</i><b>도착 찾기</b><span>보낼 주소의 묶음 · 없으면 위 <em class="mb">+ 새 도착 주소</em></span></li>
+      <li><i>2</i><b>출발 추가</b><span>묶음 오른쪽 <em class="mb">+ 추가</em> → 들어오는 도메인만 적음</span></li>
+      <li><i>3</i><b>방식 고르기</b><span><em class="mb">경로 그대로</em> 주소 뒤까지 그대로 · <em class="mb">한 페이지로</em> 모두 도착 주소 하나로</span></li>
+      <li><i>4</i><b>확인</b><span>Cloudflare 에 없으면 도메인 · 레코드까지 만듦. 문제는 <em class="chip bad">레코드 없음</em> 처럼 빨간 칩</span></li>
+    </ol>
+  </div>
+
+  <div class="perm" id="perm"></div>
+  <div class="linfo" id="linfo"></div>
+  <div class="rstat" id="rstat"></div>
+  <div class="nsbox" id="nsbox"></div>
+
+  <div class="tools">
+    <input type="text" id="q" placeholder="출발 · 도착 · 메모 검색" spellcheck="false" autocomplete="off">
+    <span class="grow"></span>
+    <button class="primary" id="btnNew">+ 새 도착 주소</button>
+  </div>
+  <div class="tree" id="tree"><div class="tempty">불러오는 중…</div></div>
+</div>
+</main>
+</div>
+
+<script type="module">
+import { $, el, setBusyCheck, askConfirm, miniOpen } from '/shell.js';
+
+const state = { data: null, dns: {}, open: null, busy: false, q: '', listId: null, draft: null };
+setBusyCheck(() => state.busy);
+
+async function api(path, opt) {
+  const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt || {}));
+  if (r.status === 401) { location.href = '/login'; throw new Error('세션이 만료되었습니다.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || j.message || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
+  return j;
+}
+const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+function setFresh(text, busy) { const f = $('#freshness'); f.textContent = text; f.classList.toggle('busy', !!busy && !!text); }
+const stamp = () => { const d = new Date(); setFresh('조회 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')); };
+const setStatus = (t, cls) => { const s = $('#rstat'); s.textContent = t || ''; s.className = 'rstat' + (cls ? ' ' + cls : ''); };
+
+// ── punycode → 한글 (화면 표시용) ─────────────────────────
+function puny(s) {
+  const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+  const adapt = (d, n, first) => { d = first ? Math.floor(d / damp) : d >> 1; d += Math.floor(d / n); let k = 0; for (; d > ((base - tMin) * tMax) >> 1; k += base) d = Math.floor(d / (base - tMin)); return k + Math.floor((base - tMin + 1) * d / (d + skew)); };
+  const out = []; let i = 0, n = 128, bias = 72;
+  const b = s.lastIndexOf('-');
+  for (let j = 0; j < (b > 0 ? b : 0); j++) out.push(s.charCodeAt(j));
+  for (let idx = b > 0 ? b + 1 : 0; idx < s.length;) {
+    const oldi = i;
+    for (let w = 1, k = base; ; k += base) {
+      const c = s.charCodeAt(idx++);
+      const d = c - 48 < 10 ? c - 22 : c - 65 < 26 ? c - 65 : c - 97 < 26 ? c - 97 : base;
+      if (d >= base) return null;
+      i += d * w;
+      const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+      if (d < t) break;
+      w *= base - t;
+    }
+    bias = adapt(i - oldi, out.length + 1, oldi === 0);
+    n += Math.floor(i / (out.length + 1)); i %= out.length + 1;
+    out.splice(i++, 0, n);
+  }
+  return String.fromCodePoint(...out);
+}
+const uni = (host) => host.split('.').map((p) => (p.startsWith('xn--') ? puny(p.slice(4)) || p : p)).join('.');
+const hostOf = (src) => String(src || '').split('/')[0].toLowerCase();
+const srcText = (src) => { const h = hostOf(src); return uni(h) + String(src || '').slice(h.length).replace(/\/$/, ''); };
+const memoSame = (x) => { const h = hostOf(x.source), m = String(x.comment || '').trim().toLowerCase(); return !m || m === h || m === uni(h).toLowerCase() || m.replace(/\/$/, '') === x.source.toLowerCase().replace(/\/$/, ''); };
+
+// ── 방식 ──────────────────────────────────────────────────
+// move = 경로 그대로 (Subpath · 경로 유지 · 쿼리 유지) · page = 한 페이지로 (Subpath 만) · custom = 그 밖
+const KIND = { move: '경로 그대로', page: '한 페이지로', custom: '직접 설정' };
+const kindOf = (x) => (x.subpath && x.suffix && x.query ? 'move' : x.subpath && !x.suffix && !x.query ? 'page' : 'custom');
+const PRESET = { move: { subpath: true, suffix: true, query: true }, page: { subpath: true, suffix: false, query: false } };
+const OPTS = [
+  ['sub', '서브도메인도', 'Include subdomains — www 등으로 들어와도 (www 말고는 그 이름의 DNS 레코드가 따로 있어야 동작)'],
+  ['subpath', '아무 경로나', 'Subpath matching — /abc 처럼 경로가 붙어도'],
+  ['suffix', '경로 붙이기', 'Preserve path suffix — 들어온 경로를 도착 뒤에'],
+  ['query', '쿼리 붙이기', 'Preserve query string — ?a=1 을 도착 뒤에'],
+];
+
+// 도착 묶음 — 도착 주소의 도메인. 도메인 뒤 경로는 아래 줄에 따로
+function tgtSplit(t) {
+  try { const u = new URL(t); const rest = (u.pathname === '/' ? '' : u.pathname) + u.search + u.hash; return { host: u.hostname, rest, origin: u.protocol + '//' + u.host }; }
+  catch { return { host: t, rest: '', origin: t }; }
+}
+
+// ── 그리기 ────────────────────────────────────────────────
+const DNS_CHIP = {
+  ok: null,
+  noproxy: ['chip bad', '프록시 꺼짐', '레코드는 있지만 프록시(주황 구름)가 꺼져 있어 리다이렉트가 동작하지 않습니다'],
+  norec: ['chip bad', '레코드 없음', '이 이름의 DNS 레코드가 없어 접속이 안 됩니다'],
+  nozone: ['chip bad', 'Cloudflare 에 없음', '이 계정의 Cloudflare 에 도메인이 없어 리다이렉트가 동작하지 않습니다'],
+  pending: ['chip warn', '네임서버 대기', '도메인을 산 곳에서 네임서버를 Cloudflare 것으로 바꿔야 동작합니다'],
+  paused: ['chip bad', 'Cloudflare 꺼짐', '이 도메인은 Cloudflare 에서 일시 중지(Pause)되어 리다이렉트가 동작하지 않습니다'],
+  inactive: ['chip bad', '도메인 비활성', '이 도메인은 Cloudflare 에서 활성 상태가 아닙니다 (이동됨 · 비활성)'],
+  error: ['chip warn', '확인 실패', ''],
+};
+function dnsCell(x) {
+  const td = el('span', 'dns');
+  td.dataset.h = hostOf(x.source);
+  fillDns(td);
+  return td;
+}
+// DNS 칩만 다시 — 편집 칸을 다시 그리지 않게(입력 중 포커스 유지)
+function fillDns(td) {
+  td.innerHTML = '';
+  const d = state.dns[td.dataset.h];
+  if (!d) { td.append(el('span', 'na', '···')); return td; }
+  const c = DNS_CHIP[d.state];
+  if (!c) return td;
+  const chip = el('span', c[0], c[1]);
+  chip.title = c[2] + (d.zone ? '\n도메인: ' + d.zone : '') + (d.ns ? '\n네임서버: ' + d.ns.join(', ') : '') + (d.recs && d.recs.length ? '\n레코드: ' + d.recs.map((r) => r.type + ' ' + r.content + (r.proxied ? ' (proxied)' : '')).join(', ') : '') + (d.error ? '\n' + d.error : '');
+  td.append(chip);
+  return td;
+}
+
+function groups() {
+  const items = (state.data && state.data.items) || [];
+  const q = state.q;
+  const map = new Map();
+  for (const x of items) {
+    const t = tgtSplit(x.target);
+    if (q) {
+      const hay = (x.source + ' ' + uni(hostOf(x.source)) + ' ' + x.target + ' ' + uni(t.host) + ' ' + x.comment).toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    if (!map.has(t.host)) map.set(t.host, { host: t.host, origin: t.origin, items: [] });
+    map.get(t.host).items.push(x);
+  }
+  const gs = [...map.values()];
+  for (const g of gs) g.items.sort((a, b) => hostOf(a.source).localeCompare(hostOf(b.source)));
+  gs.sort((a, b) => b.items.length - a.items.length || a.host.localeCompare(b.host));
+  return gs;
+}
+
+function render() {
+  const d = state.data;
+  const tree = $('#tree');
+  tree.innerHTML = '';
+  if (!d) return;
+  const gs = groups();
+  $('#cntGrp').textContent = gs.length;
+  $('#cntItem').textContent = d.items.length;
+  if (state.draft && state.draft.newGroup && !state.draft.afterGroup) tree.append(editor(null, state.draft));
+  if (!gs.length && !(state.draft && state.draft.newGroup)) { tree.append(el('div', 'tempty', state.q ? '검색에 맞는 리다이렉트가 없습니다.' : '리다이렉트가 없습니다.')); return; }
+  for (const g of gs) {
+    const box = el('div', 'rgrp');
+    const h = el('div', 'gl');
+    const right = el('div', 'gr');
+    // 도메인 이름은 점(.) 뒤에서만 줄바꿈 — 글자 중간에서 끊기지 않게
+    const nm = el('span', 'gname'); nm.title = g.origin;
+    uni(g.host).split('.').forEach((part, i, all) => { nm.append(document.createTextNode(part + (i < all.length - 1 ? '.' : ''))); if (i < all.length - 1) nm.append(document.createElement('wbr')); });
+    const add = el('button', 'gadd', '+ 추가');
+    add.title = g.origin + ' 로 보낼 도메인 추가';
+    add.onclick = () => state.busy || openDraft({ group: g.host, target: g.items.length === 1 || g.items.every((x) => x.target === g.items[0].target) ? g.items[0].target : g.origin + '/' });
+    const gt = el('span', 'gt'), gb = el('span', 'gb');
+    gt.append(nm);
+    if (g.items.length > 1) gt.append(el('span', 'gcnt', g.items.length + '개'));
+    h.append(gt, gb);
+    const cp = el('button', 'gcopy', '복사');
+    cp.title = '이 묶음의 도착 주소 · 방식 · 상태를 채운 새 도착 입력 칸 (출발은 여러 줄로)';
+    cp.onclick = () => { if (state.busy) return; const a = g.items[0]; openDraft({ newGroup: true, multi: true, afterGroup: g.host, copyOf: uni(g.host) + ' 묶음', focus: 'target', target: a.target, status: a.status, sub: a.sub, subpath: a.subpath, suffix: a.suffix, query: a.query }); };
+    gb.append(add, cp);
+    box.append(h, right);
+    for (const x of g.items) {
+      const r = el('div', 'row' + (state.open === x.id ? ' open' : ''));
+      const src = el('span', 'src');
+      src.append(el('span', 'sh', uni(hostOf(x.source)) + x.source.slice(hostOf(x.source).length).replace(/\/$/, '')));
+      // 메모 — 출발 도메인과 같은 글자면 숨김
+      if (!memoSame(x)) { const m = el('small', null, x.comment); m.title = x.comment; src.append(m); }
+      const t = tgtSplit(x.target);
+      const to = el('span', 'to', t.rest ? '→ ' + t.rest : '');
+      to.title = x.target;
+      const k = kindOf(x);
+      const kd = el('span', 'kind', KIND[k]);
+      if (!x.sub) kd.append(el('small', null, '서브도메인 제외'));
+      kd.title = OPTS.map(([key, , full]) => (x[key] ? '✓ ' : '· ') + full).join('\n');
+      const rc = el('button', 'rcopy', '복사');
+      rc.title = '출발만 비운 사본 — 도착 · 방식 · 상태 · 메모는 그대로';
+      rc.onclick = (e) => { e.stopPropagation(); if (state.busy) return; openDraft({ group: g.host, after: x.id, copyOf: uni(hostOf(x.source)), source: srcText(x.source) + '-사본', target: x.target, status: x.status, sub: x.sub, subpath: x.subpath, suffix: x.suffix, query: x.query, comment: memoSame(x) ? '' : x.comment }); };
+      src.insertBefore(rc, src.children[1] || null); // 도메인 바로 옆 (메모 앞)
+      r.append(el('span', 'br', '↳'), src, to, kd, el('span', 'st', String(x.status)), dnsCell(x));
+      r.onclick = () => { if (state.busy) return; if (state.open === x.id) { state.open = null; state.draft = null; } else openDraft(Object.assign({}, x, { group: g.host })); render(); };
+      right.append(r);
+      if (state.draft && !state.draft.id && state.draft.after === x.id) right.append(editor(null, state.draft));
+      if (state.open === x.id && state.draft && state.draft.id === x.id) right.append(editor(x, state.draft));
+    }
+    if (state.draft && state.draft.group === g.host && !state.draft.id && !state.draft.after) right.append(editor(null, state.draft));
+    tree.append(box);
+    if (state.draft && state.draft.newGroup && state.draft.afterGroup === g.host) tree.append(editor(null, state.draft));
+  }
+}
+
+function openDraft(o) {
+  state.draft = Object.assign({ source: '', target: '', status: 301, sub: true, subpath: true, suffix: true, query: true, comment: '' }, o);
+  state.draft.kind = o.id || o.copyOf ? kindOf(state.draft) : 'move';
+  if (!o.id && !o.copyOf && o.newGroup !== true && o.target && /\/[^/]|[?#]/.test(o.target.replace(/^https?:\/\/[^/]+/, ''))) Object.assign(state.draft, PRESET.page, { kind: 'page' }); // 도착에 경로가 있으면 한 페이지로
+  state.open = o.id || null;
+  render();
+  setTimeout(() => {
+    const i = document.querySelector('.ed [data-k="' + (o.id || o.focus === 'target' ? 'target' : 'source') + '"]');
+    if (i) { i.focus(); if (o.focus === 'target' || (o.copyOf && !o.multi)) i.select(); } // 사본 — 출발 '원본-사본' 이 선택된 채로 (치면 바로 덮어씀)
+  }, 0);
+}
+
+// ── 편집 칸 ───────────────────────────────────────────────
+function editor(x, dr) {
+  const wrap = el('div', 'ed');
+  const f = el('div', 'f');
+  const inp = (k, ph, ro) => { const i = el('input'); i.type = 'text'; i.dataset.k = k; i.value = dr[k] || ''; i.placeholder = ph; i.spellcheck = false; i.autocomplete = 'off'; if (ro) i.readOnly = true; i.oninput = () => { dr[k] = i.value; }; return i; };
+  if (dr.copyOf) { const c = el('div', 'ecopy'); c.append(el('b', null, '사본'), document.createTextNode('원본 ' + dr.copyOf + (dr.multi ? ' — 도착 주소를 바꾸고 출발을 적으세요' : ' — 출발을 새 도메인으로 바꾸세요'))); wrap.append(c); }
+  let srcI;
+  if (dr.multi) {
+    srcI = el('textarea'); srcI.dataset.k = 'source'; srcI.value = dr.source || ''; srcI.spellcheck = false;
+    srcI.placeholder = '들어오는 도메인 — 한 줄에 하나\nb.co.kr\nc.co.kr';
+    srcI.oninput = () => { dr.source = srcI.value; };
+  } else srcI = inp('source', '들어오는 도메인 — 예: b.co.kr (경로가 있으면 b.co.kr/event)', !!x);
+  if (x) srcI.value = uni(hostOf(x.source)) + x.source.slice(hostOf(x.source).length);
+  const tgtI = inp('target', '보낼 주소 — 예: https://a.co.kr');
+  f.append(el('label', null, '출발'), srcI, el('label', null, '도착'), tgtI);
+
+  // 방식
+  const kseg = el('div', 'seg');
+  const optBox = el('div', 'opts');
+  const drawOpts = () => {
+    optBox.innerHTML = '';
+    for (const [key, word, full] of OPTS) {
+      if (key !== 'sub' && dr.kind !== 'custom') continue;
+      const l = el('label'); l.title = full;
+      const c = el('input'); c.type = 'checkbox'; c.checked = !!dr[key];
+      c.onchange = () => { dr[key] = c.checked; if (key === 'suffix' && c.checked) { dr.subpath = true; drawOpts(); } if (key === 'subpath' && !c.checked) { dr.suffix = false; drawOpts(); } };
+      l.append(c, document.createTextNode(word), el('small', null, full.split(' — ')[0]));
+      optBox.append(l);
+    }
+  };
+  for (const k of ['move', 'page', 'custom']) {
+    const b = el('button', dr.kind === k ? 'cur' : null, KIND[k]);
+    b.append(el('small', null, k === 'move' ? 'a.co.kr/x?y → 도착/x?y' : k === 'page' ? '어디로 들어와도 도착 주소 하나' : '옵션 4개 직접'));
+    b.type = 'button';
+    b.onclick = () => { dr.kind = k; if (PRESET[k]) Object.assign(dr, PRESET[k]); [...kseg.children].forEach((y) => y.classList.toggle('cur', y === b)); drawOpts(); };
+    kseg.append(b);
+  }
+  drawOpts();
+  f.append(el('label', null, '방식'), kseg, el('label'), optBox);
+
+  // 상태 코드
+  const sseg = el('div', 'seg');
+  for (const [v, w] of [[301, '영구'], [302, '임시'], [307, '임시 · 방식 유지'], [308, '영구 · 방식 유지']]) {
+    if ((v === 307 || v === 308) && dr.status !== v && dr.kind !== 'custom') continue;
+    const b = el('button', dr.status === v ? 'cur' : null, String(v)); b.type = 'button';
+    b.append(el('small', null, w));
+    b.onclick = () => { dr.status = v; [...sseg.children].forEach((y) => y.classList.toggle('cur', y === b)); };
+    sseg.append(b);
+  }
+  f.append(el('label', null, '상태'), sseg);
+  f.append(el('label', null, '메모'), inp('comment', '선택 — 예: 옛 쇼핑몰 주소'));
+  wrap.append(f);
+
+  const bar = el('div', 'ebar');
+  const err = el('span', 'eerr');
+  const ok = el('button', 'primary', x ? '저장' : '추가');
+  const no = el('button', null, '취소');
+  no.onclick = () => { state.draft = null; state.open = null; render(); };
+  ok.onclick = () => (x ? saveEdit(x, dr, err, ok) : saveAdd(dr, err, ok));
+  bar.append(ok, no);
+  if (x) { const del = el('button', 'danger', '삭제'); del.onclick = () => removeItem(x, err); bar.append(el('span', 'grow'), err, del); }
+  else bar.append(err);
+  wrap.append(bar);
+  wrap.onkeydown = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') ok.click(); if (e.key === 'Escape') no.click(); };
+  return wrap;
+}
+
+const bodyOf = (dr) => ({ list: state.listId, source: dr.source, target: dr.target, status: dr.status, sub: !!dr.sub, subpath: !!dr.subpath, suffix: !!dr.suffix, query: !!dr.query, comment: dr.comment || '' });
+const optLine = (dr) => KIND[kindOf(dr)] + ' · ' + (dr.sub ? '서브도메인 포함' : '서브도메인 제외') + ' · ' + dr.status;
+
+async function busyRun(fn, btn) {
+  if (state.busy) return;
+  state.busy = true; if (btn) btn.disabled = true;
+  try { await fn(); } finally { state.busy = false; if (btn) btn.disabled = false; }
+}
+
+// 추가 — 할 일 미리 보기 → 확인 → 실행
+async function saveAdd(dr, err, btn) {
+  err.textContent = '';
+  const srcs = [...new Set(String(dr.source || '').split(/[\n,]+/).map((v) => v.trim()).filter(Boolean))];
+  if (srcs.some((v) => v.includes('사본'))) { err.textContent = '출발을 새 도메인으로 바꾸세요 — "-사본" 은 사본 표시입니다.'; return; }
+  if (srcs.length > 1) return saveAddMany(dr, srcs, err, btn);
+  await busyRun(async () => {
+    let plan;
+    try { plan = await post('/api/redirects/plan', Object.assign(bodyOf(dr), { source: srcs[0] || '' })); }
+    catch (e) { err.textContent = e.message; return; }
+    const ok = await miniOpen('리다이렉트 추가', (b, finish) => {
+      $('#mini').classList.add('wide');
+      const p = el('div', 'plan');
+      const line = (k, v, cls) => { const r = el('div'); r.append(el('span', null, k)); const s = el('span', cls || null, v); r.append(s); p.append(r); };
+      line('출발', uni(plan.host) + plan.source.slice(plan.host.length));
+      line('도착', dr.target);
+      line('방식', optLine(dr));
+      planLines(plan, line);
+      b.append(p);
+      b.append(el('p', 'cf-note', '목록 ' + (state.data.list ? state.data.list.name : '') + ' 에 한 줄이 추가되고, 변경 이력에 남습니다.'));
+      const okb = $('#miniOk'); okb.textContent = '추가'; okb.onclick = () => finish(true);
+      return okb;
+    }, true);
+    if (ok !== true) return;
+    setFresh('추가하는 중', true);
+    try {
+      const r = await post('/api/redirects/add', Object.assign(bodyOf(dr), { source: srcs[0], createZone: !!plan.createZone }));
+      state.draft = null; state.open = null;
+      delete state.dns[plan.host];
+      const extra = (r.done.dns.length ? ' · 레코드 ' + r.done.dns.length + '개 추가' : '') + (r.done.errors.length ? ' · 실패 ' + r.done.errors.join(' / ') : '');
+      setStatus((r.state === 'pending' ? '추가 요청됨 (Cloudflare 반영 중 — 잠시 뒤 새로고침)' : '추가됨') + ' — ' + uni(plan.host) + ' → ' + dr.target + extra, r.done.errors.length ? 'warn' : 'ok');
+      showNs([r.done]);
+      await load();
+    } catch (e) {
+      err.textContent = e.message; stamp();
+      if (e.body && e.body.done) showNs([e.body.done]);
+    }
+  }, btn);
+}
+
+// 확인 창 — 도메인 · DNS 줄
+function planLines(plan, line) {
+      if (plan.createZone) line('주의', '기존 DNS 레코드는 가져오지 않습니다 — 이 도메인에 메일 · 웹이 있었다면 네임서버를 바꾸기 전에 그 레코드를 Cloudflare 에 먼저 옮기세요' + (plan.zone !== plan.host ? '. 새로 만들 도메인 이름: ' + uni(plan.zone) : ''), 'bad');
+      if (plan.createZone) line('도메인', 'Cloudflare 에 새로 추가 — ' + uni(plan.zone) + ' (Free · 추가 뒤 네임서버 2개를 알려 드림)', 'new');
+      else line('도메인', uni(plan.zone) + (plan.zoneStatus !== 'active' ? ' — 네임서버 대기 (도메인 산 곳에서 바꿔야 동작)' : ' — 있음'), plan.zoneStatus !== 'active' ? 'new' : null);
+      for (const d of plan.dns) {
+        if (d.act === 'add') line('DNS', uni(d.host) + ' — 레코드 없음 → A ' + state.data.redirectIp + ' (proxied) 추가', 'new');
+        else if (d.state === 'noproxy') line('DNS', uni(d.host) + ' — 레코드는 있는데 프록시가 꺼져 있음 → 이대로면 동작 안 함 (여기선 안 바꿈)', 'bad');
+        else line('DNS', uni(d.host) + ' — 프록시 켜짐, 그대로');
+      }
+}
+
+// 여러 줄 추가 — 줄마다 미리 보기 → 한 확인 창 → 하나씩 실행
+async function saveAddMany(dr, srcs, err, btn) {
+  if (srcs.length > 30) { err.textContent = '한 번에 30개까지 넣을 수 있습니다.'; return; }
+  await busyRun(async () => {
+    const plans = [], bad = [];
+    setFresh('미리 보는 중 0/' + srcs.length, true);
+    for (const s of srcs) {
+      try { plans.push(await post('/api/redirects/plan', Object.assign(bodyOf(dr), { source: s }))); }
+      catch (e) { bad.push(s + ' — ' + e.message); }
+      setFresh('미리 보는 중 ' + (plans.length + bad.length) + '/' + srcs.length, true);
+    }
+    stamp();
+    if (bad.length) { err.textContent = '고칠 줄이 있습니다: ' + bad.join(' / '); return; }
+    const ok = await miniOpen('리다이렉트 추가 — ' + plans.length + '개', (b, finish) => {
+      $('#mini').classList.add('wide');
+      const p = el('div', 'plan');
+      const line = (k, v, cls) => { const r = el('div'); r.append(el('span', null, k)); const s = el('span', cls || null, v); r.append(s); p.append(r); };
+      line('도착', dr.target);
+      line('방식', optLine(dr));
+      for (const plan of plans) {
+        const h = el('div', 'ph'); h.textContent = uni(plan.host) + plan.source.slice(plan.host.length).replace(/\/$/, ''); p.append(h);
+        planLines(plan, line);
+      }
+      b.append(p);
+      b.append(el('p', 'cf-note', '목록 ' + (state.data.list ? state.data.list.name : '') + ' 에 ' + plans.length + '줄이 하나씩 추가되고, 변경 이력에 남습니다.'));
+      const okb = $('#miniOk'); okb.textContent = plans.length + '개 추가'; okb.onclick = () => finish(true);
+      return okb;
+    }, true);
+    if (ok !== true) return;
+    const done = [], fails = [], failed = [];
+    let added = 0;
+    for (let n = 0; n < plans.length; n++) {
+      const plan = plans[n];
+      setFresh('추가하는 중 ' + (n + 1) + '/' + plans.length, true);
+      try {
+        const r = await post('/api/redirects/add', Object.assign(bodyOf(dr), { source: plan.source, createZone: !!plan.createZone }));
+        added++; done.push(r.done); delete state.dns[plan.host];
+        if (r.done.errors.length) fails.push(r.done.errors.join(' / '));
+      } catch (e) { fails.push(uni(plan.host) + ' 실패 — ' + e.message); failed.push(plan.source); if (e.body && e.body.done) done.push(e.body.done); }
+    }
+    if (failed.length) { dr.source = failed.map((v) => srcText(v)).join('\n'); } // 실패한 줄만 남겨 다시 할 수 있게
+    else { state.draft = null; state.open = null; }
+    setStatus('추가 ' + added + '/' + plans.length + '개 → ' + dr.target + (fails.length ? ' · ' + fails.join(' / ') : ''), fails.length ? 'warn' : 'ok');
+    showNs(done);
+    await load();
+  }, btn);
+}
+
+function showNs(list) {
+  const box = $('#nsbox'); box.innerHTML = '';
+  const zs = (list || []).filter((d) => d && d.zone && d.ns && d.ns.length);
+  if (!zs.length) return;
+  box.append(el('b', null, zs.map((d) => uni(d.zone)).join(' · ')), document.createTextNode(' 를 Cloudflare 에 추가했습니다. 도메인을 산 곳(등록 업체)에서 네임서버를 아래 두 개로 바꾸세요 — 바뀌기 전에는 리다이렉트가 동작하지 않습니다.'));
+  for (const d of zs) {
+    const line = el('div'); line.style.marginTop = '6px';
+    if (zs.length > 1) line.append(el('span', null, uni(d.zone) + '  '));
+    for (const n of d.ns) line.append(el('code', null, n));
+    const cp = el('button', 'tiny', '복사');
+    cp.onclick = () => { navigator.clipboard.writeText(d.ns.join('\n')).then(() => { cp.textContent = '복사됨'; }); };
+    line.append(cp);
+    box.append(line);
+  }
+}
+
+// 고치기
+async function saveEdit(x, dr, err, btn) {
+  err.textContent = '';
+  await busyRun(async () => {
+    try { await post('/api/redirects/plan', Object.assign(bodyOf(dr), { id: x.id })); }
+    catch (e) { err.textContent = e.message; return; }
+    const ch = [];
+    if (dr.target !== x.target) ch.push(['도착', x.target + ' → ' + dr.target]);
+    if (dr.status !== x.status) ch.push(['상태', x.status + ' → ' + dr.status]);
+    if (optLine(dr) !== optLine(x) || OPTS.some(([k]) => !!dr[k] !== !!x[k])) ch.push(['방식', optLine(x) + ' → ' + optLine(dr)]);
+    if ((dr.comment || '') !== (x.comment || '')) ch.push(['메모', (x.comment || '(없음)') + ' → ' + (dr.comment || '(없음)')]);
+    if (!ch.length) { err.textContent = '바뀐 것이 없습니다.'; return; }
+    const ok = await askConfirm({ title: '리다이렉트 고치기 — ' + uni(hostOf(x.source)), facts: ch, notes: ['목록 전체를 한 번에 다시 넣는 방식이라 고치는 동안 빈 틈은 없습니다.'], ok: '저장' });
+    if (!ok) return;
+    setFresh('저장하는 중', true);
+    try {
+      const r = await post('/api/redirects/edit', Object.assign(bodyOf(dr), { id: x.id }));
+      state.draft = null; state.open = null;
+      setStatus((r.state === 'pending' ? '저장 요청됨 (Cloudflare 반영 중 — 잠시 뒤 새로고침)' : '저장됨') + ' — ' + uni(hostOf(x.source)), 'ok');
+      await load();
+    } catch (e) { err.textContent = e.message; stamp(); }
+  }, btn);
+}
+
+// 삭제 — 리다이렉트용 레코드(A 192.0.2.1)도 지울지 고른다
+async function removeItem(x, err) {
+  err.textContent = '';
+  await busyRun(async () => {
+    let p;
+    try { p = await post('/api/redirects/plan-delete', { list: state.listId, id: x.id }); }
+    catch (e) { err.textContent = e.message; return; }
+    let rmDns = false;
+    const ok = await miniOpen('리다이렉트 삭제', (b, finish) => {
+      const pl = el('div', 'plan');
+      const line = (k, v) => { const r = el('div'); r.append(el('span', null, k), el('span', null, v)); pl.append(r); };
+      line('출발', srcText(x.source));
+      line('도착', x.target);
+      for (const k of p.keep || []) line('DNS', uni(k.host) + ' — 다른 줄(' + srcText(k.by) + ')이 쓰고 있어 레코드는 그대로 둠');
+      b.append(pl);
+      if (p.dns.length) {
+        const l = el('label', 'dchk');
+        const c = el('input'); c.type = 'checkbox'; c.onchange = () => { rmDns = c.checked; };
+        l.append(c, document.createTextNode('리다이렉트용 레코드도 지움 — ' + p.dns.map((d) => 'A ' + uni(d.host) + ' ' + state.data.redirectIp).join(', ')));
+        b.append(l);
+      }
+      b.append(el('p', 'cf-note', '삭제하면 이 도메인으로 들어온 사람은 더 이상 이동하지 않습니다. 변경 이력에 남습니다.'));
+      const okb = $('#miniOk'); okb.textContent = '삭제'; okb.classList.add('danger-fill'); okb.onclick = () => finish(true);
+      return null;
+    }, true);
+    if (ok !== true) return;
+    setFresh('삭제하는 중', true);
+    try {
+      const r = await post('/api/redirects/delete', { list: state.listId, id: x.id, removeDns: rmDns });
+      state.draft = null; state.open = null;
+      delete state.dns[hostOf(x.source)];
+      setStatus('삭제됨 — ' + srcText(x.source) + (r.removed.length ? ' · 레코드 ' + r.removed.length + '개 삭제' : '') + (r.errors.length ? ' · ' + r.errors.join(' / ') : ''), r.errors.length ? 'warn' : 'ok');
+      await load();
+    } catch (e) { err.textContent = e.message; stamp(); }
+  });
+}
+
+// ── 목록 정보 줄 ──────────────────────────────────────────
+function renderInfo() {
+  const d = state.data, box = $('#linfo');
+  box.innerHTML = '';
+  if (!d) return;
+  if (d.lists.length > 1) {
+    box.append(el('span', 'k', '목록'));
+    for (const l of d.lists) {
+      const b = el('button', 'lbtn' + (d.list && l.id === d.list.id ? ' cur' : ''), l.name + ' ' + l.count);
+      b.title = l.description;
+      b.onclick = () => { if (state.busy) return; state.listId = l.id; state.draft = null; state.open = null; load(); };
+      box.append(b);
+    }
+  } else if (d.list) {
+    box.append(el('span', 'k', '목록'), el('code', null, d.list.name));
+    if (d.list.description) box.append(el('span', 'k', '— ' + d.list.description));
+  }
+  if (!d.list) { box.append(el('span', 'chip bad', '리다이렉트 목록이 없음 — Cloudflare 대시보드에서 목록과 규칙을 먼저 만드세요')); return; }
+  if (d.rules === null) { box.append(el('span', 'chip', '규칙 확인 못 함')); return; }
+  const rs = d.rules.filter((r) => r.list === d.list.name);
+  if (!rs.length) box.append(el('span', 'chip bad', '규칙에 연결 안 됨 — 이 목록은 지금 동작하지 않음'));
+  for (const r of rs) {
+    const c = el('span', 'chip ' + (r.enabled ? 'ok' : 'bad'), '규칙 ' + r.name + (r.enabled ? ' · 켜짐' : ' · 꺼짐'));
+    box.append(c);
+  }
+}
+
+// ── 읽기 ──────────────────────────────────────────────────
+async function load() {
+  setFresh('목록 읽는 중', true);
+  $('#perm').innerHTML = '';
+  try {
+    state.data = await api('/api/redirects' + (state.listId ? '?list=' + encodeURIComponent(state.listId) : ''));
+    if (state.data.list) state.listId = state.data.list.id;
+  } catch (e) {
+    state.data = null;
+    $('#tree').innerHTML = '';
+    $('#tree').append(el('div', 'tempty', '목록을 읽지 못했습니다.'));
+    const p = $('#perm');
+    p.textContent = e.message;
+    if (e.status === 403) p.innerHTML += '<br>툴킷 토큰에 <code>Account · Account Filter Lists · Edit</code> 권한을 넣으세요 (Cloudflare › My Profile › API Tokens › 토큰 Edit).';
+    setFresh('');
+    return;
+  }
+  renderInfo();
+  render();
+  stamp();
+  checkDns();
+}
+
+// 출발 이름 DNS — 존 8개씩 나눠서
+async function checkDns() {
+  let hosts = [...new Set(state.data.items.map((x) => hostOf(x.source)))].filter((h) => !state.dns[h]);
+  for (let n = 0; hosts.length && n < 20; n++) {
+    let r;
+    try { r = await post('/api/redirects/dns', { hosts }); }
+    catch (e) { for (const h of hosts) state.dns[h] = { state: 'error', error: e.message }; break; }
+    Object.assign(state.dns, r.result);
+    document.querySelectorAll('.dns[data-h]').forEach(fillDns);
+    hosts = r.rest || [];
+  }
+  const bad = Object.values(state.dns).filter((d) => d.state !== 'ok' && d.state !== 'error').length;
+  if (bad && !$('#rstat').textContent) setStatus('빨간 · 주황 칩 ' + bad + '개 — 그 도메인은 지금 리다이렉트가 동작하지 않을 수 있습니다 (칩에 마우스를 올리면 이유)', 'warn');
+}
+
+$('#btnReload').onclick = () => { if (state.busy) return; state.dns = {}; setStatus(''); $('#nsbox').innerHTML = ''; load(); };
+$('#q').oninput = () => { state.q = $('#q').value.trim().toLowerCase(); if (!state.busy) render(); };
+$('#btnNew').onclick = () => { if (state.busy || !state.data || !state.data.list) return; openDraft({ newGroup: true, multi: true, focus: 'target' }); };
+load();
+</script>
+</body>
+</html>

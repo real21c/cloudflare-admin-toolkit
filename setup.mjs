@@ -33,7 +33,7 @@ const MAIN_CONFIG = join(ROOT, 'wrangler.jsonc');
 const DRY = has('--dry-run');
 const SECRET_KEYS = ['CF_API_TOKEN', 'CF_IP_TOKEN', 'PASSWORD_PREFIX'];
 const KNOWN = ['WORKER_NAME', 'ACCOUNT_ID', 'CUSTOM_DOMAIN', ...SECRET_KEYS, 'SERVER_IP', 'DEFAULT_GROUP', 'IP_PAIR_ZONE_NAME',
-  'OTP_ISSUER', 'CACHE_TTL_MINUTES', 'IP_RATE_BUDGET', 'CONCURRENCY', 'MAX_ZONES_PER_CALL', 'IP_ACCOUNT_ID', 'CACHE_RULE_NAME'];
+  'OTP_ISSUER', 'CACHE_TTL_MINUTES', 'IP_RATE_BUDGET', 'CONCURRENCY', 'MAX_ZONES_PER_CALL', 'IP_ACCOUNT_ID', 'CACHE_RULE_NAME', 'CHALLENGE_ZONE'];
 
 const say = (s = '') => console.log(s);
 const step = (s) => console.log('\n▶ ' + s);
@@ -110,6 +110,7 @@ vars.CACHE_TTL_MINUTES = val('CACHE_TTL_MINUTES') ? String(check('CACHE_TTL_MINU
 vars.MAX_ZONES_PER_CALL = val('MAX_ZONES_PER_CALL') ? checkInt('MAX_ZONES_PER_CALL', val('MAX_ZONES_PER_CALL'), 1, 10) : '5';
 vars.OTP_ISSUER = val('OTP_ISSUER') ? check('OTP_ISSUER', 'otpIssuer', val('OTP_ISSUER')) : 'CF Admin';
 vars.IP_PAIR_ZONE_NAME = val('IP_PAIR_ZONE_NAME') ? check('IP_PAIR_ZONE_NAME', 'ipPairZoneName', val('IP_PAIR_ZONE_NAME')) : '';
+vars.CHALLENGE_ZONE = val('CHALLENGE_ZONE') ? check('CHALLENGE_ZONE', 'challengeZone', val('CHALLENGE_ZONE')) : '';
 vars.IP_RATE_BUDGET = val('IP_RATE_BUDGET') ? String(check('IP_RATE_BUDGET', 'ipRateBudget', val('IP_RATE_BUDGET'))) : '900';
 if (val('IP_ACCOUNT_ID')) vars.IP_ACCOUNT_ID = val('IP_ACCOUNT_ID');
 // 정적파일 캐시 규칙 이름 — 예전 이름으로 규칙을 이미 걸어 둔 곳만 적는다 (비우면 기본 이름)

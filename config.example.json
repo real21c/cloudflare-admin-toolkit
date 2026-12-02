@@ -4,6 +4,7 @@
   "serverIp": "",
   "defaultGroup": "",
   "ipPairZoneName": "",
+  "challengeZone": "",
   "concurrency": 6,
   "cacheTtlMinutes": 10,
   "ipRateBudget": 900

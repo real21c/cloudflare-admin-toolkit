@@ -2,102 +2,113 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloudflare Admin Toolkit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/shell.css">
 <style>
+  /* IP Rules · Security 와 같은 틀 — 제목 줄 · 설명 · 검색 · 필터 줄 · 일괄 설정 상자 · 표 위 작업 줄 · 표 (2026-11-27) */
+  .iphead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .iphead h1 { margin: 0; }
+  .stats { color: var(--dim); font-size: 14px; }
+  .stats b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; flex-wrap: wrap; justify-content: flex-end; }
+  .iphead .right > * { flex: none; white-space: nowrap; }
+  /* 읽는 동안만 작은 콘솔 모양 (IP Rules 와 같음) */
+  #freshness.busy {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px;
+    background: #0b0b0b; color: #fff; border: 1px solid var(--line);
+    font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+  .rhint { color: var(--dim); font-size: 14px; margin: 0 0 12px; }
+  .rhint b { color: var(--text); font-weight: 600; }
+  .rstat { font-size: 14px; margin: -4px 0 12px; }
+  .rstat.bad { color: var(--red); }
 
-  /* 그룹 탭 — CF 서브내비 스타일. 편집 버튼은 탭 줄 오른쪽 끝에 붙인다 */
-  .tabsrow {
-    display: flex; align-items: flex-end; gap: 10px;
-    border-bottom: 1px solid var(--line); margin-bottom: 16px; flex-wrap: wrap;
-  }
-  .tabactions { display: flex; gap: 2px; padding-bottom: 5px; }
-  .tabs { display: flex; gap: 2px; flex-wrap: wrap; }
-  .tab {
-    padding: 9px 14px; font-size: 13.5px; cursor: pointer; color: var(--dim);
-    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
-  }
-  .tab:hover { color: var(--text); }
-  .tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--cf-orange); }
-  .tab .n {
-    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 0;
-    background: var(--line-soft); font-size: 11.5px; font-weight: 500; color: var(--dim);
-    font-variant-numeric: tabular-nums;
-  }
-  .tab.on .n { background: var(--cf-orange-bg); color: var(--cf-orange-dk); }
-  .tab.warnTab { color: var(--red); }
+  #q { width: 100%; margin-bottom: 4px; padding-left: 34px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center; }
 
-  /* 툴바 — 모든 선택지를 펼쳐서 보여준다 (select 로 감추지 않는다) */
-  .bar {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 0;
-    padding: 10px 14px; margin-bottom: 12px; box-shadow: var(--shadow);
-  }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 0; }
-  .rowsep { height: 1px; background: var(--line-soft); margin: 6px 0; }
-  .rlabel {
-    font-size: 11.5px; font-weight: 600; color: var(--dim);
-    letter-spacing: .03em; min-width: 46px; white-space: nowrap;
-  }
-  .bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
-  #q { min-width: 220px; height: 30px; margin-bottom: 5px; }
-  /* 변경 이력 필터 — 이력 화면에서만 보인다 */
-  .logbar { display: none; }
-  .logmode .logbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-  .logbar #logQ { flex: 1; min-width: 200px; }
-  .selinfo { font-size: 13px; color: var(--dim); white-space: nowrap; }
-  .selinfo b { color: var(--text); font-weight: 600; }
+  /* 필터 — 그룹 하나만 고름(맨 앞 '전체'). 그룹 만들기 · 이름 변경 · 삭제는 같은 줄 끝 (IP Rules 와 같은 모양) */
+  .cats { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 12px; }
+  .cats .fgroup { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; white-space: nowrap; height: 34px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .cats .fgroup::-webkit-scrollbar { display: none; }
+  .cats .ftitle { color: var(--dim); font-size: 13px; width: 4.6em; flex: none; }
+  .cats .fbtns { display: flex; gap: 6px; }
+  .cats button[data-g] { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .cats button[data-g][data-v=""] { width: 112px; justify-content: flex-start; }
+  .cats button[data-g] b { font-weight: 400; color: var(--dim); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .cats button[data-g].active { border-color: var(--cf-blue); background: var(--cf-blue-bg); }
+  .cats button.warnTab { color: var(--red); flex: none; }
+  /* 그룹 줄 — 버튼이 많으면 버튼 줄만 옆으로 움직이고, 그룹 만들기 · 이름 변경 · 삭제는 늘 보이게(좁으면 다음 줄) */
+  .cats .grow-row { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; max-width: 100%; }
+  .cats .grow-row .fgroup { min-width: 0; }
+  .cats .gedit { display: flex; gap: 2px; flex: none; }
 
-  /* 버튼 그룹 */
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 0; overflow: hidden; }
-  .seg.wrapseg { flex-wrap: wrap; }
-  .seg button {
-    border: none; border-right: 1px solid var(--line); border-radius: 0;
-    height: 30px; padding: 0 12px; font-size: 13px; background: var(--panel); white-space: nowrap;
-  }
-  .seg button:last-child { border-right: none; }
-  .seg button:hover:not(:disabled):not(.on) { background: var(--bg); }
-  .seg button.on { background: var(--cf-orange); border-color: var(--cf-orange); color: #fff; font-weight: 600; }
-  .seg button .cnt2 {
-    margin-left: 7px; font-size: 11.5px; opacity: .65; font-variant-numeric: tabular-nums;
-  }
-  .seg button.on .cnt2 { opacity: .9; }
-  .seg button .ip { font-family: inherit; font-size: 12.5px; }
+  /* 일괄 설정 상자 — 이름 | 버튼 · 설명, 줄마다 얇은 선 (둥근 8px) */
+  .box { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 4px 16px; margin-bottom: 12px; }
+  .orow { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+  .orow + .orow { border-top: 1px solid var(--line-soft); }
+  .orow.off { visibility: hidden; }
+  .olabel { flex: 0 0 140px; font-size: 13px; color: var(--dim); }
+  .obody { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .obody > button { flex: none; white-space: nowrap; }
+  .phint { font-size: 13px; color: var(--dim); }
+  /* 캐시규칙 자세한 설명 — 버튼 줄 아래 한 칸 통째로 */
+  .odesc { flex: 1 1 100%; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--dim); line-height: 1.6; }
+  .odesc li { display: flex; gap: 10px; padding: 2px 0; }
+  .odesc li > b { flex: 0 0 120px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .orow.tall { align-items: flex-start; }
+  .orow.tall .olabel { padding-top: 7px; }
+  .odesc code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; color: var(--text); }
+  /* 맨 위 고정 존(IP Rules 짝 존) — 어느 탭 · 검색에서도 맨 위, 바탕색으로 구분 */
+  tbody tr.pin > td, tbody tr.pin:hover > td { background: var(--pin-bg); }
+  tbody tr.pinrec > td { background: var(--pin-bg); }
+  .chip.pinchip { color: var(--cf-blue); border: 1px solid currentColor; background: transparent; }
+  :root { --pin-bg: rgba(0, 81, 195, .07); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pin-bg: rgba(51, 132, 255, .11); } }
+  :root[data-theme="dark"] { --pin-bg: rgba(51, 132, 255, .11); }
+  .expr { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; color: var(--dim); line-height: 1.4; word-break: break-all; }
+  /* 그룹 이동 — 버튼 한 줄 */
+  .seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { white-space: nowrap; }
+  .seg button .cnt2 { margin-left: 7px; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .seg button .ip { font-family: inherit; font-size: 13.5px; }
 
-  /* 카드 + 테이블 */
-  .card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 0;
-    box-shadow: var(--shadow); overflow-x: auto;
-  }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 9px 12px; text-align: left; }
-  th {
-    font-size: 11.5px; font-weight: 600; color: var(--dim); letter-spacing: .03em;
-    text-transform: uppercase; background: var(--panel);
-    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2;
-  }
-  td { border-bottom: 1px solid var(--line-soft); font-size: 13.5px; }
+  /* 표 위 작업 줄 — 왼쪽 대상, 오른쪽 Proxied + Flexible · DNS only + Full */
+  .tblbar { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; flex-wrap: wrap; }
+  .tblbar .grow { flex: 1; }
+  .tblbar button { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .tblbar button b { font-weight: 400; margin-left: 2px; font-variant-numeric: tabular-nums; }
+  .tblbar button svg { flex: none; }
+  .scope { font-size: 14px; color: var(--dim); }
+  .scope b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* 표 — IP Rules 와 같은 모양: 머리글 14px 굵게 · 줄 40px · 바깥 둥근 8px */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th, td { padding: 4px 12px; height: 40px; line-height: 21px; text-align: left; vertical-align: middle; }
+  th { font-size: 14px; font-weight: 600; color: var(--text); background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { border-bottom: 1px solid var(--line-soft); font-size: 14px; }
   tbody tr:last-child td { border-bottom: none; }
-  tbody tr:hover { background: var(--bg); }
+  tbody tr:hover > td { background: var(--bg); }
   td.c, th.c { text-align: center; }
   td.tgl { cursor: pointer; }
+  .card td select { height: 28px; padding-top: 0; padding-bottom: 0; font-size: 13px; } /* 그룹 고르기 — 줄 높이 40px 안에 */
   td.tgl:hover .chip { box-shadow: 0 0 0 1px var(--dimmer) inset; }
-  input[type=checkbox] { accent-color: var(--cf-blue); width: 15px; height: 15px; cursor: pointer; }
 
-  .dom { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; }
+  .dom { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; white-space: nowrap; }
   .zmini { display: none; } /* 폰에서만 보이는 도메인 아래 상태 줄 */
   .mcaret { display: none; } /* 폰에서만 보이는 줄 오른쪽 끝 접기 세모 */
   .dom:hover .dname { color: var(--cf-blue); text-decoration: underline; }
-  .caret { color: var(--dimmer); font-size: 10px; width: 9px; }
+  .caret { color: var(--dimmer); font-size: 11px; width: 9px; }
 
   /* 프록시 구름 버튼 — CF DNS 화면과 동일한 개념 */
   .cloud {
     display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
-    padding: 3px 9px 3px 6px; border-radius: 0; border: 1px solid transparent;
-    font-size: 12.5px; font-weight: 500; white-space: nowrap;
+    padding: 3px 9px 3px 6px; border-radius: 6px; border: 1px solid transparent;
+    font-size: 13.5px; font-weight: 500; white-space: nowrap;
   }
   .cloud:hover { border-color: var(--line); background: var(--bg); }
   .cloud svg { display: block; }
@@ -112,8 +123,8 @@
 
   /* SSL 뱃지 */
   .ssl {
-    display: inline-block; padding: 2.5px 10px; border-radius: 0;
-    font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    display: inline-block; padding: 2px 10px; border-radius: 4px;
+    font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
     border: 1px solid transparent;
   }
   .ssl:hover { filter: brightness(.96); }
@@ -122,119 +133,84 @@
   .ssl.off { background: var(--red-bg); color: var(--red); }
   .ssl.load { background: transparent; color: var(--dimmer); cursor: default; }
 
-
   /* 레코드 펼침 */
-  .recs { background: var(--bg); padding: 0 0 0 34px; }
+  .recs { background: var(--bg); padding: 0 0 0 34px; height: auto; }
   /* 펼침 상세의 상태 한 줄 — 열이 다 보이는 넓은 화면에선 숨김 */
-  .zinfo { display: none; flex-wrap: wrap; gap: 6px 8px; padding: 10px 6px 2px; font-size: 13px; }
+  .zinfo { display: none; flex-wrap: wrap; gap: 6px 8px; padding: 10px 6px 2px; font-size: 14px; }
   .zinfo .zi { display: inline-flex; align-items: center; }
   /* 누를 수 있는 항목은 버튼처럼 — 손가락으로 누르기 좋게 */
-  .zinfo .zi.zit { border: 1px solid var(--line); background: var(--panel); padding: 6px 9px; cursor: pointer; }
+  .zinfo .zi.zit { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 6px 9px; cursor: pointer; }
   .zinfo .zi.zit:active { background: var(--bg); }
-  .zinfo b { font-weight: 600; font-size: 11px; color: var(--dim); letter-spacing: .02em; }
+  .zinfo b { font-weight: 600; font-size: 12px; color: var(--dim); }
   .zinfo .chip { margin-left: 4px; }
   .recs table { background: transparent; }
-  .recs th { background: transparent; position: static; border-bottom: 1px solid var(--line-soft); }
-  .recs td, .recs th { padding: 6px 12px; font-size: 12.5px; }
+  .recs th { background: transparent; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line-soft); }
+  .recs td, .recs th { padding: 4px 12px; height: 34px; font-size: 13.5px; }
   .recs td { border-bottom: 1px solid var(--line-soft); }
   .recs tr.protrow td { background: var(--protrow); }
   .recs tr.protrow:hover td { background: var(--protrow-hi); }
-  .mono { font-family: inherit; font-size: 12px; color: var(--dim); }
-
-  /* 작업 패널 — 라벨 열을 맞추고 줄마다 구분선 */
-  .panel {
-    background: var(--panel); border: 1px solid var(--line);
-    margin-bottom: 16px; box-shadow: var(--shadow);
-  }
-  .prow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
-  .prow + .prow { border-top: 1px solid var(--line-soft); }
-  .prow.off { visibility: hidden; }
-  .plabel {
-    flex: 0 0 132px; font-size: 11.5px; font-weight: 700; color: var(--dim);
-    letter-spacing: .03em; text-align: right;
-  }
-  .pbody { flex: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .phint { font-size: 12px; color: var(--dim); }
-  .expr {
-    font-family: inherit; font-size: 11.5px;
-    color: var(--dim); line-height: 1.4; word-break: break-all;
-  }
-
-  /* 실행 영역 — 고르는 버튼(위)과 확실히 구분한다 */
-  .actbar { margin-bottom: 16px; }
-  .acttitle { font-size: 13px; color: var(--dim); margin-bottom: 10px; }
-  .acttitle b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .acttitle .ipv { font-family: inherit; font-variant-numeric: tabular-nums; color: var(--cf-orange-dk); font-weight: 600; }
-  .actrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; row-gap: 14px; }
-  .actdiv { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
-
-  button.act {
-    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center;
-    height: 68px; padding: 0 24px; border-radius: 0; border: none; color: #fff; gap: 0;
-  }
-  button.act .actmain { font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
-  button.act .actsub { font-size: 13px; opacity: .9; line-height: 1.3; margin-top: 6px; }
-  button.act .actsub b { font-size: 15px; font-weight: 750; opacity: 1; font-variant-numeric: tabular-nums; }
-  button.act.on  { background: var(--cf-orange); }
-  button.act.on:hover:not(:disabled)  { background: var(--cf-orange-dk); border-color: transparent; }
-  button.act.off { background: #6b6b6b; }
-  button.act.off:hover:not(:disabled) { background: #575757; border-color: transparent; }
-  button.act:disabled { opacity: .35; }
+  .mono { font-family: inherit; font-size: 13px; color: var(--dim); }
 
   /* 미리보기 경고 줄 */
   .wline {
-    display: block; margin: 3px 0 0 14px; padding: 5px 9px; border-radius: 0;
-    background: var(--amber-bg); color: var(--amber); font-size: 12px;
+    display: block; margin: 3px 0 0 14px; padding: 5px 9px; border-radius: 6px;
+    background: var(--amber-bg); color: var(--amber); font-size: 13px;
   }
 
-  /* 진행률 */
-  .progress { height: 2px; background: var(--line-soft); overflow: hidden; margin-bottom: 14px; border-radius: 0; }
+  /* 맨 위 2px 주황 막대 — 상태 · 설정 읽기 진행 (IP Rules 와 같은 자리) */
+  #prog { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80; overflow: hidden; pointer-events: none; }
+  #prog > i { display: block; height: 100%; width: 0; background: var(--cf-orange); transition: width .4s ease-out; }
+  .progress { height: 2px; background: var(--line-soft); overflow: hidden; margin-bottom: 14px; }
   .progress > i { display: block; height: 100%; background: var(--cf-orange); width: 0; transition: width .18s; }
 
   .seclabel {
-    font-size: 12px; font-weight: 700; color: var(--cf-orange-dk);
-    letter-spacing: .03em; margin: 14px 0 8px; padding-bottom: 5px;
+    font-size: 13px; font-weight: 600; color: var(--cf-orange-dk);
+    margin: 14px 0 8px; padding-bottom: 5px;
     border-bottom: 1px solid var(--line-soft);
   }
   .dlg-b > .seclabel:first-child { margin-top: 0; }
   .zblock { margin-bottom: 14px; }
   .dlg-b > .zblock:last-child { margin-bottom: 0; }
-  .zblock h4 { margin: 0 0 6px; font-size: 13.5px; font-weight: 650; }
+  .zblock h4 { margin: 0 0 6px; font-size: 14.5px; font-weight: 600; }
 
   /* 미리보기 before / after */
   .difftbl { width: auto; border-collapse: collapse; margin-left: 2px; }
   .difftbl th {
     position: static; background: transparent; border-bottom: 1px solid var(--line-soft);
-    padding: 3px 14px 5px 0; font-size: 10.5px; color: var(--dimmer);
+    padding: 3px 14px 5px 0; height: auto; font-size: 12px; font-weight: 500; color: var(--dimmer);
   }
-  .difftbl td { border: none; padding: 4px 14px 4px 0; font-size: 13px; }
+  .difftbl td { border: none; padding: 4px 14px 4px 0; height: auto; font-size: 14px; }
   .difftbl tbody tr:last-child td { padding-bottom: 0; }
+  .difftbl tbody tr:hover > td { background: transparent; }
   .difftbl .nm { font-weight: 600; min-width: 90px; }
   .difftbl .v { min-width: 104px; }
-  .difftbl .strong { font-weight: 650; }
+  .difftbl .strong { font-weight: 600; }
   .difftbl .ar { color: var(--dimmer); padding-right: 12px; width: 18px; }
-  .difftbl .why { color: var(--dimmer); font-size: 12px; padding-left: 4px; }
+  .difftbl .why { color: var(--dimmer); font-size: 13px; padding-left: 4px; }
   .difftbl tr.same td { opacity: .5; }
   .difftbl tr.sep td { padding: 12px 0 5px; }
   .difftbl .septxt {
-    display: block; font-size: 10.5px; color: var(--dimmer);
-    letter-spacing: .04em; border-top: 1px solid var(--line); padding-top: 7px;
+    display: block; font-size: 12px; color: var(--dimmer);
+    border-top: 1px solid var(--line); padding-top: 7px;
   }
   .sProxied  { color: var(--cf-orange-dk); }
   .sDnsonly  { color: var(--dim); }
   .sFull     { color: var(--green); }
   .sFlexible { color: var(--amber); }
   .sOff      { color: var(--red); }
-  .chg { font-size: 12.5px; padding: 2px 0 2px 14px; color: var(--text); }
+  .chg { font-size: 13.5px; padding: 2px 0 2px 14px; color: var(--text); }
   .chg .arrow { color: var(--dim); }
   .chg .to { color: var(--cf-orange-dk); font-weight: 500; }
   .chg.skip { color: var(--dimmer); }
 
-  /* 로그 */
+  /* 변경 이력 — 이 화면에서만 */
+  .logbar { display: none; }
+  .logmode .logbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .logbar #logQ { flex: 1; min-width: 200px; }
   .logrow {
     display: flex; gap: 14px; align-items: baseline; padding: 7px 14px;
     border-bottom: 1px solid var(--line-soft);
-    font-family: inherit; font-variant-numeric: tabular-nums; font-size: 12.5px;
+    font-family: inherit; font-variant-numeric: tabular-nums; font-size: 13.5px;
   }
   .logrow:last-child { border-bottom: none; }
   .logrow .t { color: var(--dimmer); white-space: nowrap; }
@@ -245,39 +221,62 @@
   .logrow.rev { opacity: .45; }
   .logrow.rev .l { text-decoration: line-through; }
 
-
-  /* 전체 화면 진행 오버레이 */
-  .overlay {
-    position: fixed; inset: 0; z-index: 60;
-    background: rgba(0,0,0,.55); backdrop-filter: blur(2px);
-    display: flex; align-items: center; justify-content: center;
-  }
+  /* 작업 상자 (캐시규칙 · Tiered · Smart 적용 중) — IP Rules 처럼 화면을 막지 않고 오른쪽 아래에서 진행.
+     그동안 다른 버튼 · 칸을 눌러도 대기열에 쌓였다가 차례로 처리 */
+  #ovl { position: fixed; right: 20px; bottom: 20px; z-index: 60; }
   .ovl-box {
-    background: var(--panel); border: 1px solid var(--line);
-    padding: 26px 30px; min-width: 420px; max-width: 92vw; box-shadow: 0 12px 48px rgba(0,0,0,.4);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; width: min(340px, calc(100vw - 40px)); box-shadow: 0 12px 48px rgba(0,0,0,.4);
   }
-  .ovl-title { font-size: 15px; font-weight: 650; margin-bottom: 16px; }
-  .ovl-bar { height: 6px; background: var(--line-soft); overflow: hidden; }
+  .ovl-title { font-size: 14px; font-weight: 600; }
+  .ovl-bar { height: 6px; background: var(--line-soft); border-radius: 3px; overflow: hidden; margin: 10px 0 0; }
+  .ovl-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .ovl-foot .q { flex: 1; color: var(--dim); font-size: 12.5px; }
+  /* 처리 대기 · 처리 중인 칸 */
+  .chip.wait { color: var(--dim); background: transparent; border: 1px dashed var(--line); }
   .ovl-bar > i { display: block; height: 100%; width: 0; background: var(--cf-orange); transition: width .2s; }
   .ovl-sub {
-    margin-top: 10px; font-size: 12.5px; color: var(--dim);
+    margin-top: 10px; font-size: 13px; color: var(--dim);
     font-variant-numeric: tabular-nums; display: flex; justify-content: space-between;
   }
 
+  /* 처음 열 때 — 다 받기 전엔 실제 화면(#content)을 숨기고 같은 모양의 회색 뼈대(#skel). 다 받으면 뼈대를 빼고 화면을 부드럽게 */
+  #content { transition: opacity .25s ease-out; }
+  body.loading #content { display: none; }
+  body:not(.loading) #skel, .logmode #skel { display: none; }
+  #content.fadein { opacity: 0; }
+  #skel .sk { display: block; border-radius: 4px; background: var(--line-soft); animation: skel 1.4s ease-in-out infinite; }
+  #skel .sk.q { height: 36px; border-radius: 8px; margin-bottom: 4px; }
+  #skel .srow { display: flex; gap: 6px; align-items: center; height: 34px; margin: 8px 0 14px; overflow: hidden; }
+  #skel .srow .ft { width: 4.6em; flex: none; height: 14px; }
+  #skel .pill { height: 34px; border-radius: 8px; flex: none; }
+  #skel .box .sk { height: 14px; margin: 19px 0; }
+  #skel .tbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 12px 0 10px; }
+  #skel .tbar .btns { display: flex; gap: 8px; }
+  #skel .card { padding: 4px 16px; overflow: hidden; }
+  #skel .card .sk { height: 14px; margin: 13px 0; }
+  #skel .card .sk.th { width: 40%; height: 16px; }
+  #skel .w92 { width: 92%; } #skel .w78 { width: 78%; } #skel .w64 { width: 64%; } #skel .w48 { width: 48%; }
+  @keyframes skel { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #skel .sk { animation: none; } }
 
-  /* 변경 이력 화면 — 도메인 작업용 탭·버튼 숨김 */
-  .logmode .tabsrow, .logmode .panel, .logmode #btnRefresh, .logmode #btnConfig { display: none; }
+  /* 변경 이력 화면 — 도메인 작업용 줄 · 버튼 숨김 */
+  .logmode #content, .logmode .stats, .logmode #btnRefresh, .logmode #btnConfig, .logmode .rhint { display: none; }
 
-  /* 모바일 — 라벨은 위로, 큰 버튼은 세로로 쌓고, 표는 핵심 열만 */
+  /* 모바일 — 라벨은 위로, 표는 핵심 열만 */
   @media (max-width: 800px) {
+    .tblbar .scope { flex: 1 1 100%; } /* 폰 — 위: 대상 글자, 아래: 버튼을 왼쪽부터 나란히 */
+    .tblbar .grow { display: none; }
     .wrap { padding: 14px 10px; }
-    .prow { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
-    .plabel { flex: 0 0 100%; text-align: left; }
-    button.act { width: 100%; height: auto; min-height: 58px; padding: 10px 14px; }
-    button.act .actsub { white-space: normal; text-align: left; }
-    .actdiv { display: none; }
-    .ovl-box { min-width: 0; width: 92vw; padding: 20px; }
-    .logrow { flex-wrap: wrap; gap: 2px 10px; font-size: 13.5px; }
+    .cats { align-items: stretch; }
+    .orow { flex-wrap: wrap; gap: 6px 10px; }
+    .olabel { flex: 0 0 100%; }
+    .odesc li { flex-direction: column; gap: 0; }
+    .orow.tall .olabel { padding-top: 0; }
+    .odesc li > b { flex: none; }
+    #ovl { right: 10px; bottom: 10px; }
+    .ovl-box { width: calc(100vw - 20px); }
+    .logrow { flex-wrap: wrap; gap: 2px 10px; font-size: 14.5px; }
     .logrow .z { min-width: 0; }
     .logrow .l { flex: 1 1 100%; } /* 내용은 항상 제 줄을 통째로 */
     .recs { padding-left: 10px; }
@@ -287,7 +286,7 @@
     .zinfo { display: flex; }
     td.tgl { cursor: default; } /* 모바일은 목록에서 변경 금지 — 펼침 상세에서 */
     td.tgl:hover .chip { box-shadow: none; }
-    th, td { padding: 8px 6px; }
+    th, td { padding: 4px 6px; }
     .cloud { padding: 3px 5px 3px 4px; gap: 4px; }
     .clouds { gap: 2px; }
     /* 캐시규칙·Tiered·Smart 열은 숨기지 않고 초소형으로 유지 (토글 안 열어도 보이게) */
@@ -316,13 +315,13 @@
     .card > table > tbody > tr > td:first-child input { margin-top: 3px; }
     /* 폭 확보 — 0짜리 구름 숨김 · 뱃지와 여백 축소 */
     .cloud.zero { display: none; }
-    .ssl { padding: 2px 4px; font-size: 11px; }
-    .card > table > thead > tr > th:nth-child(1) { width: 24px !important; }
+    .ssl { padding: 2px 4px; font-size: 12px; }
+    .card > table > thead > tr > th:nth-child(1) { width: 28px !important; }
     .chip { padding: 1px 4px; margin-left: 3px; }
     .dom { gap: 3px; white-space: nowrap; max-width: 100%; }
     /* 이름은 한 줄 고정 — 길면 … 으로 줄인다 (긴 실제 도메인이 표를 옆으로 터뜨리지 않게) */
     .dname {
-      font-size: 13px; display: inline-block; max-width: calc(100vw - 216px);
+      font-size: 14px; display: inline-block; max-width: calc(100vw - 216px);
       overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
     }
     .dom .caret { display: none; } /* 이름 앞 세모는 숨기고 줄 오른쪽 끝(.mcaret)으로 */
@@ -333,32 +332,30 @@
     .card > table > tbody > tr > td:nth-child(4) .ssl { vertical-align: middle; }
     .mcaret { display: inline-block; vertical-align: middle; margin-left: 5px; padding: 3px 2px; cursor: pointer; }
     .card th, .card td { padding: 8px 2px; }
-    .cloud { padding: 2px 3px 2px 2px; gap: 3px; font-size: 12px; }
+    .cloud { padding: 2px 3px 2px 2px; gap: 3px; font-size: 13px; }
     .zmini {
       display: flex; gap: 2px 14px; flex-wrap: nowrap; width: max-content;
-      margin-top: 4px; font-size: 12.5px;
+      margin-top: 4px; font-size: 13.5px;
       /* 도메인 칸보다 길어도 줄바꿈하지 않는다 — 둘째 줄은 옆 칸 아래(빈 공간)까지 이어 쓴다 */
     }
-    .zmini b { font-weight: 600; font-size: 11px; color: var(--dimmer); margin-right: 4px; }
+    .zmini b { font-weight: 600; font-size: 12px; color: var(--dimmer); margin-right: 4px; }
     .zmini .zmi { display: inline-flex; align-items: baseline; }
-    .zmini .zmi.on { color: var(--green); font-weight: 700; }
+    .zmini .zmi.on { color: var(--green); font-weight: 600; }
     .zmini .zmi.off { color: var(--dimmer); }
     .zmini .zmi.na { color: var(--dimmer); }
   }
 </style>
 </head>
-<body>
+<body class="loading">
 
 <div class="topbar">
   <span class="logo">
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#f6821f" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
     </svg>
     Cloudflare Admin Toolkit
   </span>
   <span class="grow"></span>
-  <button class="tiny" id="btnRefresh" title="SSL·프록시 상태를 다시 읽습니다">↻ 새로고침</button>
-  <button class="tiny" id="btnConfig" title="캐시규칙·Tiered·Smart 설정을 전부 다시 읽습니다 (하루 한 번은 자동)">설정 다시 읽기</button>
   <button class="tiny hide" id="btnOtp" title="로그인할 때 구글 OTP 6자리를 함께 받습니다">2단계 인증</button>
   <button class="tiny hide" id="btnLogout">로그아웃</button>
 </div>
@@ -367,76 +364,95 @@
 <nav id="side" class="side"></nav>
 <main class="main">
 <div class="wrap">
-  <h1 id="pageTitle">DNS · SSL/TLS</h1>
-  <div class="sub" id="freshness">불러오는 중…</div>
+  <div class="iphead">
+    <h1 id="pageTitle">DNS · SSL/TLS</h1>
+    <div class="stats">도메인 <b id="cntTotal">-</b> · 표시 <b id="cntShown">-</b> · 선택 <b id="cntSel">0</b></div>
+    <div class="right">
+      <span id="freshness" class="busy">불러오는 중</span>
+      <button id="btnRefresh" data-ico="refresh" title="SSL·프록시 상태를 다시 읽습니다">새로고침</button>
+      <button id="btnConfig" data-ico="refresh" title="캐시규칙·Tiered·Smart 설정을 전부 다시 읽습니다 (하루 한 번은 자동)">설정 다시 읽기</button>
+    </div>
+  </div>
+  <div class="cfpath" title="같은 설정을 Cloudflare 대시보드에서 볼 수 있는 위치"><span class="cfp-k">Cloudflare</span><span class="cfp-v">[도메인 선택] <i>›</i> DNS <i>›</i> Records</span><span class="cfp-or">·</span><span class="cfp-v">[도메인 선택] <i>›</i> SSL/TLS <i>›</i> Overview</span><span class="cfp-or">·</span><span class="cfp-v">[도메인 선택] <i>›</i> Caching</span></div>
+  <div class="rhint"><b>Proxied + Flexible</b> = Cloudflare 경유 + SSL Flexible · <b>DNS only + Full</b> = 원서버 직결 + SSL Full. 바꾸는 대상은 체크한 도메인에서 <b id="srvIp">서버 IP</b> 를 가리키는 레코드만 (다른 값은 보호).</div>
+  <div class="rstat hide" id="rstat"></div>
 
   <div id="fatal" class="notice hide"></div>
+  <div id="prog"><i style="width:8%"></i></div>
 
-  <div class="tabsrow">
-    <div class="tabs" id="tabs"></div>
-    <span class="grow"></span>
-    <input type="text" id="q" placeholder="도메인 검색" autocomplete="off" spellcheck="false">
-    <span class="tabactions">
-      <button class="ghost tiny" id="btnNewGroup">+ 그룹 만들기</button>
-      <button class="ghost tiny hide" id="btnRenameGroup">이름 변경</button>
-      <button class="ghost tiny hide" id="btnDelGroup">삭제</button>
-    </span>
+  <div id="skel" aria-hidden="true">
+    <i class="sk q"></i>
+    <div class="srow"><i class="sk ft"></i><i class="sk pill" style="width:112px"></i><i class="sk pill" style="width:96px"></i><i class="sk pill" style="width:120px"></i><i class="sk pill" style="width:84px"></i><i class="sk pill" style="width:90px"></i></div>
+    <div class="box"><i class="sk w64"></i><i class="sk w48"></i><i class="sk w64"></i><i class="sk w48"></i></div>
+    <div class="tbar"><i class="sk" style="width:300px;height:14px"></i><span class="btns"><i class="sk pill" style="width:170px"></i><i class="sk pill" style="width:150px"></i></span></div>
+    <div class="card"><i class="sk th"></i><i class="sk w92"></i><i class="sk w78"></i><i class="sk w92"></i><i class="sk w64"></i><i class="sk w92"></i><i class="sk w78"></i><i class="sk w92"></i><i class="sk w64"></i></div>
   </div>
 
-  <div class="panel">
-    <div class="prow">
-      <span class="plabel">프록시 · SSL</span>
-      <div class="pbody">
-        <button class="act on" id="btnProxyOn">
-          <span class="actmain">Proxied + Flexible</span><span class="actsub" id="cntOn"></span>
-        </button>
-        <button class="act off" id="btnProxyOff">
-          <span class="actmain">DNS only + Full</span><span class="actsub" id="cntOff"></span>
-        </button>
-      </div>
+  <div id="content">
+  <input type="text" id="q" placeholder="도메인 검색" autocomplete="off" spellcheck="false">
+  <section class="cats">
+    <div class="grow-row"><div class="fgroup"><span class="ftitle">그룹</span><span class="fbtns" id="tabs"></span></div>
+      <span class="gedit">
+        <button class="ghost tiny" id="btnNewGroup" data-ico="plus">그룹 만들기</button>
+        <button class="ghost tiny hide" id="btnRenameGroup">이름 변경</button>
+        <button class="ghost tiny hide" id="btnDelGroup">삭제</button>
+      </span>
     </div>
+  </section>
 
-    <div class="prow">
-      <span class="plabel">캐시규칙</span>
-      <div class="pbody">
-        <button id="btnCacheOn">정적파일 캐시 규칙 적용</button>
-        <button id="btnCacheOff">규칙 제거</button>
+  <div class="box">
+    <div class="orow tall">
+      <span class="olabel">캐시규칙</span>
+      <div class="obody">
+        <button id="btnCacheOn" data-ico="check">정적파일 캐시 규칙 적용</button>
+        <button id="btnCacheOff" data-ico="trash">규칙 제거</button>
         <code class="expr" id="cacheExpr"></code>
+        <ul class="odesc">
+          <li><b>하는 일</b><span>이미지 · css · js · 폰트 같은 정적 파일을 Cloudflare 서버(엣지)에 오래 보관합니다. 같은 파일은 원서버까지 가지 않아 서버 부하 · 트래픽이 줄고 빨라집니다.</span></li>
+          <li><b>대상</b><span>주소 끝이 <code>css</code> <code>js</code> <code>jpg</code> <code>jpeg</code> <code>png</code> <code>gif</code> <code>webp</code> <code>svg</code> <code>ico</code> <code>woff</code> <code>woff2</code> <code>ttf</code> 인 요청만. 페이지(html · asp · php)는 대상이 아닙니다.</span></li>
+          <li><b>보관 기간</b><span>엣지 30일 · 방문자 브라우저 1일. 원서버가 보내는 <code>Cache-Control</code> 값(예: 30초)은 무시합니다.</span></li>
+          <li><b>적용 · 제거</b><span>이 도구가 만든 규칙 하나만 넣고 뺍니다(규칙 이름으로 찾음). 도메인에 있던 다른 Cache Rule 은 그대로. Cloudflare 위치: 도메인 › Caching › Cache Rules</span></li>
+          <li><b>주의</b><span>파일을 고쳐도 주소가 같으면 최대 30일(브라우저 1일) 동안 예전 파일이 나갈 수 있습니다. 바로 바꾸려면 주소를 바꾸거나(<code>style.css?v=2</code>) Cloudflare 에서 캐시를 지웁니다(Purge).</span></li>
+        </ul>
       </div>
     </div>
-
-    <div class="prow">
-      <span class="plabel">Tiered Cache</span>
-      <div class="pbody">
+    <div class="orow">
+      <span class="olabel">Tiered Cache</span>
+      <div class="obody">
         <button id="btnTierOn">켜기</button>
         <button id="btnTierOff">끄기</button>
         <code class="expr">argo/tiered_caching</code>
         <span class="phint">하위 엣지(홍콩·도쿄 등)가 원서버로 바로 가지 않고 상위 엣지를 거침</span>
       </div>
     </div>
-
-    <div class="prow">
-      <span class="plabel">Smart Tiered Cache</span>
-      <div class="pbody">
+    <div class="orow">
+      <span class="olabel">Smart Tiered Cache</span>
+      <div class="obody">
         <button id="btnSmartOn">켜기</button>
         <button id="btnSmartOff">끄기</button>
         <code class="expr">tiered_cache_smart_topology</code>
         <span class="phint">상위 엣지를 원서버와 가까운 곳으로 자동 선택 (현재 ICN 서울) · 무료</span>
       </div>
     </div>
-
-    <div class="prow" id="moveBar">
-      <span class="plabel">그룹 이동</span>
-      <div class="pbody">
-        <span class="seg wrapseg" id="segGroupMove"></span>
+    <div class="orow" id="moveBar">
+      <span class="olabel">그룹 이동</span>
+      <div class="obody">
+        <span class="seg" id="segGroupMove"></span>
         <span class="phint" id="selInfo"></span>
       </div>
     </div>
   </div>
 
-  <div class="progress hide" id="prog"><i></i></div>
+  <div class="tblbar">
+    <span class="scope" id="scopeInfo"></span>
+    <span class="grow"></span>
+    <button id="btnProxyOn" disabled title="Cloudflare 경유 + SSL Flexible"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path style="fill:var(--cf-orange)" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>Proxied + Flexible<b id="cntOn"></b></button>
+    <button id="btnProxyOff" disabled title="원서버 직결 + SSL Full"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path style="fill:var(--gray-cloud)" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>DNS only + Full<b id="cntOff"></b></button>
+  </div>
 
   <div id="view"></div>
+  </div>
+
   <div class="logbar" id="logBar">
     <input type="text" id="logQ" placeholder="검색 — 도메인, 내용, 사람" autocomplete="off" spellcheck="false">
     <select id="logKind">
@@ -458,11 +474,12 @@
 </main>
 </div>
 
-<div class="overlay hide" id="ovl">
+<div class="hide" id="ovl">
   <div class="ovl-box">
     <div class="ovl-title" id="ovlTitle"></div>
     <div class="ovl-bar"><i id="ovlFill"></i></div>
     <div class="ovl-sub" id="ovlSub"></div>
+    <div class="ovl-foot"><span class="q" id="ovlQueue"></span><button class="tiny" id="ovlStop">중지</button></div>
   </div>
 </div>
 
@@ -478,7 +495,7 @@
 
 <script type="module">
 // 공통 화면(왼쪽 메뉴 · OTP · 로그아웃 · 작은 입력 창)은 shell.js
-import { $, el, miniOpen, askText, askChoice, setBusyCheck } from '/shell.js';
+import { $, el, miniOpen, askText, askChoice, askConfirm, setBusyCheck } from '/shell.js';
 
 const SSL_LABEL = { off:'Off', flexible:'Flexible', full:'Full', strict:'Full (strict)', origin_pull:'Origin Pull' };
 
@@ -550,7 +567,7 @@ function renderSeg(hostId, items, current, onPick) {
   }
 }
 
-// 전체 화면을 덮는 진행 표시. 진행 중에는 아무것도 못 누르게 한다.
+// 오른쪽 아래 작업 상자 — 화면은 막지 않는다
 function showOverlay(title, done, all) {
   $('#ovlTitle').textContent = title;
   const pct = all ? Math.round((done / all) * 100) : 0;
@@ -562,6 +579,28 @@ function showOverlay(title, done, all) {
 function hideOverlay() {
   $('#ovl').classList.add('hide');
   $('#ovlFill').style.width = '0';
+}
+
+// 제목 줄 오른쪽 — 읽는 동안만 콘솔 모양
+function setFresh(text, busy) { const f = $('#freshness'); f.textContent = text || ''; f.classList.toggle('busy', !!busy && !!text); }
+// 적용 결과 — 설명 아래 한 줄
+function setResult(text, cls) { const r = $('#rstat'); r.textContent = text || ''; r.className = 'rstat' + (cls ? ' ' + cls : '') + (text ? '' : ' hide'); }
+// 맨 위 주황 막대 — 처음 열 때는 도메인 목록이 앞부분(barBase)을 차지
+let barBase = 0;
+function barSet(done, total) { const p = $('#prog'); p.classList.remove('hide'); p.firstElementChild.style.width = Math.round(barBase + (100 - barBase) * (done / Math.max(total, 1))) + '%'; }
+function barDone() {
+  const p = $('#prog'); p.firstElementChild.style.width = '100%'; barBase = 0;
+  setTimeout(() => { if (!loadRunning) { p.classList.add('hide'); p.firstElementChild.style.width = '0'; } }, 450);
+}
+// 다 받으면 뼈대를 빼고 실제 화면을 부드럽게 (숨은 탭처럼 화면을 안 그리는 때도 투명하게 남지 않게)
+function reveal() {
+  if (!document.body.classList.contains('loading')) return;
+  const c = $('#content');
+  c.classList.add('fadein');
+  document.body.classList.remove('loading');
+  void c.offsetWidth;
+  c.classList.remove('fadein');
+  setTimeout(() => { c.style.transition = 'none'; }, 400);
 }
 
 // 요청 하나가 멈추면 진행 전체가 멈추므로 60초가 넘으면 끊고 실패로 처리한다.
@@ -593,13 +632,16 @@ async function boot() {
     const f = $('#fatal');
     f.classList.remove('hide');
     f.textContent = e.message;
-    $('#freshness').textContent = '';
+    setFresh(''); barDone(); reveal();
     return;
   }
-  await loadZones();
+  try { await loadZones(); }
+  catch (e) { const f = $('#fatal'); f.classList.remove('hide'); f.textContent = '도메인 목록을 읽지 못했습니다 — ' + e.message; setFresh(''); barDone(); reveal(); return; }
+  barBase = 25; $('#prog').firstElementChild.style.width = '25%';
+  reveal();
   // 상태(SSL·프록시)를 먼저 채우고, 하루 지난 설정(캐시규칙·Tiered·Smart)만 이어서 채운다.
   // 변경 이력 화면으로 바로 들어왔으면 도메인 화면을 처음 열 때까지 미룬다 (Cloudflare 호출 수백 번)
-  if (location.hash === '#log') fillPending = true;
+  if (location.hash === '#log') { fillPending = true; barDone(); }
   else fillStatus(false).then(() => fillConfig(false));
 }
 let fillPending = false;
@@ -611,7 +653,12 @@ async function loadZones(keepSelection) {
   state.orphans = d.orphans || [];
   state.serverIp = d.serverIp;
   state.maxZones = d.maxZonesPerCall || 999;
+  // 맨 위 고정 줄 — IP Rules 짝 존
+  state.pins = [
+    { name: (d.pairZone || '').toLowerCase(), title: 'IP Rules 에서 계정 IP 와 짝으로 Allow Rule 을 두는 존 (설정 ipPairZoneName)' },
+  ].filter((p) => p.name);
   $('#cacheExpr').textContent = d.cacheRuleExpr || '';
+  $('#srvIp').textContent = d.serverIp || '서버 IP';
   state.scope = { mode: 'ip', ip: d.serverIp };
   // 처음 열면 첫 그룹을 보여준다 (없으면 전체)
   // 처음 열 때 보여줄 탭 — config.json 의 defaultGroup, 없으면 첫 그룹
@@ -646,9 +693,11 @@ function updateScopeInfo() {
     if (n) { hit += n; doms++; }
   }
 
-  const nums = '<b>' + doms + '</b>개 도메인 <b>' + hit + '</b>건, ';
-  $('#cntOn').innerHTML  = nums + 'Cloudflare 경유 + SSL Flexible';
-  $('#cntOff').innerHTML = nums + '원서버 직결 + SSL Full';
+  const sc = $('#scopeInfo'); sc.innerHTML = '';
+  sc.append(document.createTextNode('체크한 도메인 '), el('b', null, String(zs.length)), document.createTextNode('개 중 '),
+    el('b', null, String(doms)), document.createTextNode('개 · ' + (state.scope.ip || '') + ' 레코드 '), el('b', null, String(hit)), document.createTextNode('건이 대상'));
+  $('#cntOn').textContent = String(hit);
+  $('#cntOff').textContent = String(hit);
   $('#btnProxyOn').disabled = hit === 0;
   $('#btnProxyOff').disabled = hit === 0;
 }
@@ -669,12 +718,11 @@ async function moveSelectedToGroup(g) {
 // 이미 돌고 있으면 새로 시작하지 않는다 — 두 개가 겹치면 진행률이 서로 덮어써져 멈춘 것처럼 보인다.
 let loadRunning = false;
 async function fillChunks(endpoint, ids, chunk, label, force, applyOne) {
-  if (loadRunning || !ids.length) { if (!loadRunning) updateFreshness(); return; }
+  if (loadRunning || !ids.length) { if (!loadRunning) { updateFreshness(); barDone(); } return; }
   loadRunning = true;
   $('#btnRefresh').disabled = true;
   $('#btnConfig').disabled = true;
-  const prog = $('#prog');
-  prog.classList.remove('hide');
+  barSet(0, ids.length);
   let done = 0;
   try {
     for (let i = 0; i < ids.length; i += chunk) {
@@ -688,15 +736,14 @@ async function fillChunks(endpoint, ids, chunk, label, force, applyOne) {
         render();
       } catch (e) { console.warn(label + ' 청크 실패', e); }
       done += slice.length;
-      prog.firstElementChild.style.width = Math.round((done / ids.length) * 100) + '%';
+      barSet(done, ids.length);
       updateFreshness(done, ids.length, label);
     }
   } finally {
     loadRunning = false;
-    $('#btnRefresh').disabled = false;
-    $('#btnConfig').disabled = false;
-    prog.classList.add('hide');
-    prog.firstElementChild.style.width = '0';
+    $('#btnRefresh').disabled = jobOn;
+    $('#btnConfig').disabled = jobOn;
+    barDone();
     updateFreshness();
   }
 }
@@ -704,7 +751,7 @@ async function fillChunks(endpoint, ids, chunk, label, force, applyOne) {
 // 상태 — SSL·프록시. zone 당 2회 호출이라 20개씩 (Workers 한도 50 안)
 function fillStatus(force) {
   const ids = state.zones.filter((z) => force || z.stale || z.summary == null).map((z) => z.id);
-  return fillChunks('/api/status', ids, 20, '상태 조회 중…', force, (z, s) => {
+  return fillChunks('/api/status', ids, 20, '상태 읽는 중', force, (z, s) => {
     z.ssl = s.ssl; z.autoMode = s.autoMode; z.summary = s.summary; z.cachedAt = s.at; z.stale = false;
     if (s.cacheRule !== undefined) z.cacheRule = s.cacheRule;
     if (s.tiered !== undefined) z.tiered = s.tiered;
@@ -716,22 +763,20 @@ function fillStatus(force) {
 // force 가 아니면 하루 지난 것만 읽는다.
 function fillConfig(force) {
   const ids = state.zones.filter((z) => force || z.cfgStale).map((z) => z.id);
-  return fillChunks('/api/config', ids, 15, '설정 조회 중…', force, (z, c) => {
+  return fillChunks('/api/config', ids, 15, '설정 읽는 중', force, (z, c) => {
     z.cacheRule = c.cacheRule; z.tiered = c.tiered; z.smart = c.smart; z.cfgStale = false;
   });
 }
 
 function updateFreshness(done, total, label) {
   if (logOpen) return; // 변경 이력을 보는 중엔 건수 표시를 덮어쓰지 않는다
-  if (done != null) { $('#freshness').textContent = (label || '상태 조회 중…') + ' ' + done + ' / ' + total; return; }
+  if (done != null) { setFresh((label || '상태 읽는 중') + ' ' + done + ' / ' + total, true); return; }
+  // 다 읽으면 — 가장 오래된 상태가 언제 것인지 (상태는 저장해 둔 값을 쓰므로)
   const times = state.zones.map((z) => z.cachedAt).filter(Boolean);
-  const filled = state.zones.filter((z) => z.summary).length;
-  let s = '도메인 ' + state.zones.length + '개';
-  if (filled) {
-    const mins = Math.round((Date.now() - Math.min.apply(null, times)) / 60000);
-    s += ' · 상태 ' + filled + '개 · 갱신 ' + (mins < 1 ? '방금' : mins + '분 전');
-  }
-  $('#freshness').textContent = s;
+  if (!times.length) { setFresh(''); return; }
+  const mins = Math.round((Date.now() - Math.min.apply(null, times)) / 60000);
+  setFresh('갱신 ' + (mins < 1 ? '방금' : mins + '분 전'));
+  $('#freshness').title = '상태 ' + state.zones.filter((z) => z.summary).length + '개 · 가장 오래된 상태 기준';
 }
 
 // ── 그룹 ────────────────────────────────────────────────────
@@ -748,8 +793,9 @@ function renderTabs() {
   const c = groupCounts();
   const tabs = $('#tabs'); tabs.innerHTML = '';
   const mk = (key, label, n, isGroup) => {
-    const t = el('div', 'tab' + (state.tab === key ? ' on' : ''));
-    t.append(label); t.append(el('span', 'n', String(n)));
+    const t = el('button', state.tab === key ? 'active' : '');
+    t.dataset.g = 'grp'; t.dataset.v = key === '__all__' ? '' : key;
+    t.append(document.createTextNode(label)); t.append(el('b', null, String(n)));
     t.onclick = () => { state.tab = key; selectAllVisible(); renderTabs(); renderBar(); render(); };
     if (isGroup) {
       t.title = '더블클릭하면 이름을 바꿉니다';
@@ -762,7 +808,7 @@ function renderTabs() {
   mk('__none__', '미분류', c.__none__ || 0);
 
   if (state.orphans.length) {
-    const t = el('div', 'tab warnTab', '삭제된 도메인 ' + state.orphans.length);
+    const t = el('button', 'warnTab', '삭제된 도메인 ' + state.orphans.length);
     t.onclick = cleanOrphans;
     tabs.append(t);
   }
@@ -791,10 +837,8 @@ async function renameGroup(oldName) {
 
 async function deleteGroup(name) {
   const n = state.zones.filter((z) => z.group === name).length;
-  const msg = n
-    ? '"' + name + '" 그룹을 삭제합니다.\n\n소속된 도메인 ' + n + '개는 미분류로 이동합니다.\n(Cloudflare 설정은 바뀌지 않습니다)'
-    : '"' + name + '" 그룹을 삭제합니다.';
-  if (!confirm(msg)) return;
+  if (!(await askConfirm({ title: '그룹 삭제', lead: '"' + name + '" 그룹을 삭제합니다.',
+    notes: [n ? '소속된 도메인 ' + n + '개는 미분류로 이동합니다' : '', 'Cloudflare 설정은 바뀌지 않습니다'], ok: '삭제', danger: true }))) return;
 
   state.groups.order = state.groups.order.filter((g) => g !== name);
   for (const [domain, g] of Object.entries(state.groups.map)) {
@@ -811,7 +855,8 @@ async function deleteGroup(name) {
 const saveGroups = () => api('/api/groups', { method: 'POST', body: JSON.stringify(state.groups) });
 
 async function cleanOrphans() {
-  if (!confirm('Cloudflare에서 삭제된 도메인 ' + state.orphans.length + '개를 그룹에서 정리할까요?\n\n' + state.orphans.join('\n'))) return;
+  if (!(await askConfirm({ title: '삭제된 도메인 정리', lead: 'Cloudflare 에서 삭제된 도메인 ' + state.orphans.length + '개를 그룹에서 뺍니다.',
+    code: state.orphans.join('\n'), ok: '정리' }))) return;
   for (const n of state.orphans) delete state.groups.map[n];
   await saveGroups();
   state.orphans = []; renderTabs();
@@ -842,8 +887,11 @@ function targetZones() {
 function render() {
   const rows = visibleZones();
   const view = $('#view'); view.innerHTML = '';
+  const pinOf = (z) => (state.pins || []).find((p) => p.name === z.name.toLowerCase());
+  const pinZs = (state.pins || []).map((p) => state.zones.find((x) => x.name.toLowerCase() === p.name)).filter(Boolean);
+  const hasPin = pinZs.length > 0;
 
-  if (!rows.length) {
+  if (!rows.length && !hasPin) {
     const card = el('div', 'card');
     card.append(el('div', 'empty', state.zones.length ? '조건에 맞는 도메인이 없습니다.' : '불러오는 중…'));
     view.append(card); syncSel(); return;
@@ -867,8 +915,11 @@ function render() {
   thead.append(hr); table.append(thead);
 
   const tb = el('tbody');
-  for (const z of rows) {
-    const tr = el('tr');
+  // 고정 존은 어느 탭 · 검색에서도 맨 위에 고정 (체크 · 전체 선택은 원래 탭 기준 그대로 — 안 보이던 탭에서 일괄 작업에 끼지 않게)
+  const order = pinZs.concat(rows.filter((x) => pinZs.indexOf(x) === -1));
+  for (const z of order) {
+    const pin = pinOf(z), isPin = !!pin;
+    const tr = el('tr', isPin ? 'pin' : '');
 
     const tdc = el('td', 'c');
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = state.selected.has(z.id);
@@ -881,6 +932,13 @@ function render() {
     d.append(el('span', 'dname', z.name));
     d.onclick = () => toggleRecords(z);
     tdn.append(d);
+    if (isPin) {
+      // 플랜 표시 — Cloudflare 플랜 이름 첫 단어 (Pro Website → Pro)
+      const plan = (z.plan || '').split(' ')[0];
+      const c = el('span', 'chip pinchip', plan || '고정');
+      c.title = (z.plan ? z.plan + ' 플랜 — ' : '') + pin.title;
+      tdn.append(c);
+    }
     if (z.status !== 'active') tdn.append(el('span', 'chip bad', z.status));
     if (z.type === 'partial') tdn.append(el('span', 'chip warn', 'partial'));
     if (z.autoMode === 'auto') {
@@ -911,6 +969,7 @@ function render() {
     // 모바일은 폭이 좁아 옆 셀을 잘못 누르기 쉬우므로 목록에선 막고, 펼침 상세(zoneInfoLine)에서 바꾼다
     const toggleCell = (action, cur, onLabel, offLabel) => {
       const td = el('td', 'c');
+      if (isPending(z.id, action)) { const w = el('span', 'chip wait', '처리 중'); w.title = '처리 대기 · 처리 중 (오른쪽 아래 작업 상자)'; td.append(w); return td; }
       if (cur !== true && cur !== false) { td.append(el('span', 'cloud na', '···')); return td; }
       td.append(el('span', cur ? 'chip ok' : 'chip', cur ? onLabel : offLabel));
       td.classList.add('tgl');
@@ -938,7 +997,7 @@ function render() {
     tb.append(tr);
 
     if (state.expanded.has(z.id)) {
-      const rtr = el('tr'), rtd = el('td', 'recs');
+      const rtr = el('tr', isPin ? 'pinrec' : ''), rtd = el('td', 'recs');
       rtd.colSpan = 8; rtd.append(zoneInfoLine(z)); rtd.append(recordsTable(z));
       rtr.append(rtd); tb.append(rtr);
     }
@@ -1025,10 +1084,11 @@ const isProt = (r) => r.content !== state.serverIp;
 function zoneInfoLine(z) {
   const d = el('div', 'zinfo');
   const item = (label, text, on, action, cur) => {
-    const canTap = action && (cur === true || cur === false);
+    const wait = action && isPending(z.id, action);
+    const canTap = action && !wait && (cur === true || cur === false);
     const s = el('span', 'zi' + (canTap ? ' zit' : ''));
     s.append(el('b', null, label));
-    s.append(el('span', 'chip' + (on ? ' ok' : ''), text));
+    s.append(el('span', wait ? 'chip wait' : 'chip' + (on ? ' ok' : ''), wait ? '처리 중' : text));
     if (canTap) s.onclick = () => askToggle(z, action, cur);
     d.append(s);
   };
@@ -1084,6 +1144,9 @@ function recordsTable(z) {
 
 function syncSel() {
   const n = state.selected.size;
+  $('#cntTotal').textContent = state.zones.length.toLocaleString();
+  $('#cntShown').textContent = visibleZones().length.toLocaleString();
+  $('#cntSel').textContent = n.toLocaleString();
   $('#moveBar').classList.toggle('off', !n);   // 체크 0 이면 감춘다 (자리는 유지)
   updateScopeInfo();
 }
@@ -1096,53 +1159,106 @@ const TOGGLE_TEXT = {
   tiered: { on: 'Tiered Cache 를 켭니다', off: 'Tiered Cache 를 끕니다' },
   smart: { on: 'Smart Tiered Cache 를 켭니다 (Tiered 스위치가 꺼져 있으면 함께 켭니다)', off: 'Smart Tiered Cache 를 끕니다' },
 };
-function askToggle(z, action, cur) {
+async function askToggle(z, action, cur) {
   if (state.busy) return;
   const msg = cur ? TOGGLE_TEXT[action].off : TOGGLE_TEXT[action].on;
-  if (!confirm(z.name + '\n' + msg + '\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: z.name, lead: msg + '.', ok: '진행' }))) return;
   runDirect([z], action, !cur, z.name + ' — ' + msg);
 }
 
-// 미리보기 없이 바로 실행 (캐시 규칙용)
-async function runDirect(zones, action, value, title) {
+// 미리보기 없이 바로 실행 (캐시규칙 · Tiered · Smart) — IP Rules 처럼 대기열에 넣고 뒤에서 차례로 처리.
+// 처리 중에도 다른 켜기 · 끄기를 누를 수 있고, 페이지를 벗어나려 하면 브라우저가 묻는다
+const FIELD = { cache: 'cacheRule', tiered: 'tiered', smart: 'smart' };
+let jobQ = [], jobOn = false, jobStop = false, jobLog = [];   // jobLog: 이번에 이어서 처리한 작업들의 결과 (앞 결과가 지워지지 않게)
+const pending = new Map();            // zoneId → Set(action) : 처리 대기 · 처리 중인 칸
+const isPending = (id, action) => !!(pending.get(id) && pending.get(id).has(action));
+function markPending(ids, action, on) {
+  for (const id of ids) {
+    let s = pending.get(id);
+    if (on) { if (!s) pending.set(id, (s = new Set())); s.add(action); }
+    else if (s) { s.delete(action); if (!s.size) pending.delete(id); }
+  }
+}
+function showQueue() { $('#ovlQueue').textContent = jobQ.length ? '다음 작업 ' + jobQ.length + '개 대기' : ''; }
+
+function runDirect(zones, action, value, title) {
   const zs = zones.map((z) => ({ id: z.id, name: z.name }));
   if (!zs.length) return;
+  jobQ.push({ zs, action, value, title });
+  markPending(zs.map((z) => z.id), action, true);
+  render();
+  if (jobOn) showQueue();   // 작업 상자에 '다음 작업 N개 대기'
+  else runJobs();
+}
 
+async function runJobs() {
+  if (jobOn) return;
+  jobOn = true; jobStop = false; jobLog = [];
+  $('#ovlStop').disabled = false; $('#ovlStop').textContent = '중지';
+  $('#btnRefresh').disabled = true; $('#btnConfig').disabled = true;
+  try {
+    while (jobQ.length) {
+      if (jobStop) {                  // 중지 — 남은 작업은 취소
+        const n = jobQ.length;
+        for (const j of jobQ) markPending(j.zs.map((z) => z.id), j.action, false);
+        jobQ = [];
+        if (n) { jobLog.push({ text: '대기 중이던 작업 ' + n + '개 취소', bad: true }); showJobLog(); }
+        break;
+      }
+      await runJob(jobQ.shift());
+    }
+  } finally {
+    jobOn = false;
+    hideOverlay();
+    $('#btnRefresh').disabled = loadRunning; $('#btnConfig').disabled = loadRunning;
+    render();
+  }
+}
+
+async function runJob({ zs, action, value, title }) {
+  // 진행률이 보이고 중지가 빨리 먹히게 작게 나눠 보낸다 (Workers 한 요청 한도 안)
+  const size = Math.max(1, Math.min(state.maxZones, 20));
   const chunks = [];
-  for (let i = 0; i < zs.length; i += state.maxZones) chunks.push(zs.slice(i, i + state.maxZones));
-
-  state.busy = true;
-  showOverlay(title, 0, zs.length);
+  for (let i = 0; i < zs.length; i += size) chunks.push(zs.slice(i, i + size));
+  showOverlay(title, 0, zs.length); showQueue();
 
   const merged = [];
+  let done = 0, err = '', stopped = false;
   try {
-    for (let i = 0; i < chunks.length; i++) {
-      const out = await api('/api/apply', {
-        method: 'POST',
-        body: JSON.stringify({ zones: chunks[i], action: action, value: value }),
-      });
-      merged.push.apply(merged, out.result || []);
-      showOverlay(title, Math.min((i + 1) * state.maxZones, zs.length), zs.length);
+    for (const c of chunks) {
+      if (jobStop) { stopped = true; break; }
+      const out = await api('/api/apply', { method: 'POST', body: JSON.stringify({ zones: c, action, value }) });
+      const res = out.result || [];
+      merged.push.apply(merged, res);
+      // 끝난 도메인은 바로 화면에 반영 (전체를 다시 읽지 않는다)
+      for (const r of res) {
+        if (r.error) continue;
+        const z = state.zones.find((x) => x.id === r.zoneId);
+        if (!z) continue;
+        z[FIELD[action]] = value;
+        if (action === 'smart' && value) z.tiered = true;   // Smart 켜면 Tiered 스위치도 켜짐
+      }
+      markPending(c.map((z) => z.id), action, false);
+      done += c.length;
+      showOverlay(title, done, zs.length); showQueue();
+      render();
     }
-  } catch (e) {
-    alert('실패: ' + e.message);
-  } finally {
-    state.busy = false;
-    hideOverlay();
-  }
+  } catch (e) { err = e.message; }
+  markPending(zs.map((z) => z.id), action, false);   // 중지 · 실패로 못 한 것도 대기 표시는 푼다
 
   const changed = merged.filter((r) => r.targets && r.targets.length).length;
   const failed = merged.filter((r) => r.error);
-  $('#freshness').textContent = title + ' 완료 — ' + changed + '개 변경' +
-    (failed.length ? ', ' + failed.length + '개 실패' : '');
-  if (failed.length) {
-    alert(failed.length + '개 실패\n\n' + failed.slice(0, 20).map((f) => f.zone + ': ' + f.error).join('\n'));
-  }
-
-  await loadZones(true);
-  await fillStatus(false);
-  render();
+  const bits = [changed + '개 변경'];
+  if (failed.length) bits.push(failed.length + '개 실패 (' + failed.slice(0, 3).map((f) => f.zone + ': ' + f.error).join(' · ') + (failed.length > 3 ? ' …' : '') + ')');
+  if (stopped) bits.push('중지 — ' + (zs.length - done) + '개 안 함');
+  if (err) bits.push('오류: ' + err);
+  jobLog.push({ text: title + ' ' + (stopped ? '중지' : '완료') + ' — ' + bits.join(', '), bad: !!(failed.length || err) });
+  showJobLog();
+  if (failed.length) console.warn(title + ' 실패', failed);
 }
+function showJobLog() { setResult(jobLog.map((j) => j.text).join('  ·  '), jobLog.some((j) => j.bad) ? 'bad' : ''); }
+$('#ovlStop').onclick = () => { jobStop = true; $('#ovlStop').disabled = true; $('#ovlStop').textContent = '이번 묶음까지 하고 중지…'; };
+window.addEventListener('beforeunload', (e) => { if (jobOn) { e.preventDefault(); e.returnValue = ''; } });
 
 async function askChange(zones, action, value, manual, forceMode) {
   const mode = forceMode || state.scope.mode;
@@ -1403,6 +1519,7 @@ function logMatch(e, q, kind) {
 async function renderLog() {
   const wrap = $('#logView');
   wrap.innerHTML = '<div class="card"><div class="empty">불러오는 중…</div></div>';
+  setFresh('이력 불러오는 중', true);
   const d = await api('/api/log?limit=1000');
   logCache = d.entries;
   drawLog();
@@ -1413,9 +1530,7 @@ function drawLog() {
   const q = $('#logQ').value.trim().toLowerCase();
   const kind = $('#logKind').value;
   const entries = (q || kind) ? logCache.filter((e) => logMatch(e, q, kind)) : logCache;
-  $('#freshness').textContent = (q || kind)
-    ? logCache.length + '건 중 ' + entries.length + '건'
-    : '최근 ' + logCache.length + '건';
+  setFresh((q || kind) ? logCache.length + '건 중 ' + entries.length + '건' : '최근 ' + logCache.length + '건');
 
   const card = el('div', 'card');
   if (!entries.length) card.append(el('div', 'empty', logCache.length ? '조건에 맞는 이력이 없습니다.' : '변경 이력이 없습니다.'));
@@ -1429,7 +1544,7 @@ function drawLog() {
     if (!e.reverted && (e.action === 'proxy' || e.action === 'ssl')) {
       const b = el('button', 'tiny', '되돌리기');
       b.onclick = async () => {
-        if (!confirm(e.zone + '\n' + e.label + '\n\n되돌릴까요?')) return;
+        if (!(await askConfirm({ title: '되돌리기', lead: e.zone, facts: [['내용', e.label]], ok: '되돌리기', danger: true }))) return;
         b.disabled = true; b.textContent = '…';
         try { await api('/api/revert', { method: 'POST', body: JSON.stringify({ id: e.id }) }); await renderLog(); await loadZones(); }
         // 되돌리면 이력을 새로 받아 다시 그린다 (위 renderLog 가 처리)
@@ -1443,40 +1558,40 @@ function drawLog() {
 }
 
 // ── 이벤트 ──────────────────────────────────────────────────
-$('#btnCacheOn').onclick = () => {
+$('#btnCacheOn').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인에 정적파일 캐시 규칙을 적용합니다.\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: "정적파일 캐시 규칙 적용", lead: "체크한 도메인에 정적파일 캐시 규칙을 적용합니다.", facts: [['대상', zs.length + '개 도메인']], ok: "적용" }))) return;
   runDirect(zs, 'cache', true, '정적파일 캐시 규칙 적용');
 };
-$('#btnSmartOn').onclick = () => {
+$('#btnSmartOn').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인의 Smart Tiered Cache 를 켭니다. (Tiered Cache 스위치가 꺼져 있으면 함께 켭니다) 진행할까요?')) return;
+  if (!(await askConfirm({ title: "Smart Tiered Cache 켜기", lead: "체크한 도메인의 Smart Tiered Cache 를 켭니다. Tiered Cache 스위치가 꺼져 있으면 함께 켭니다.", facts: [['대상', zs.length + '개 도메인']], ok: "켜기" }))) return;
   runDirect(zs, 'smart', true, 'Smart Tiered Cache 켜기');
 };
-$('#btnSmartOff').onclick = () => {
+$('#btnSmartOff').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인의 Smart Tiered Cache 를 끕니다. 진행할까요?')) return;
+  if (!(await askConfirm({ title: "Smart Tiered Cache 끄기", lead: "체크한 도메인의 Smart Tiered Cache 를 끕니다.", facts: [['대상', zs.length + '개 도메인']], ok: "끄기" }))) return;
   runDirect(zs, 'smart', false, 'Smart Tiered Cache 끄기');
 };
-$('#btnTierOn').onclick = () => {
+$('#btnTierOn').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인의 Tiered Cache 를 켭니다.\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: "Tiered Cache 켜기", lead: "체크한 도메인의 Tiered Cache 를 켭니다.", facts: [['대상', zs.length + '개 도메인']], ok: "켜기" }))) return;
   runDirect(zs, 'tiered', true, 'Tiered Cache 켜기');
 };
-$('#btnTierOff').onclick = () => {
+$('#btnTierOff').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인의 Tiered Cache 를 끕니다.\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: "Tiered Cache 끄기", lead: "체크한 도메인의 Tiered Cache 를 끕니다.", facts: [['대상', zs.length + '개 도메인']], ok: "끄기" }))) return;
   runDirect(zs, 'tiered', false, 'Tiered Cache 끄기');
 };
-$('#btnCacheOff').onclick = () => {
+$('#btnCacheOff').onclick = async () => {
   const zs = targetZones();
   if (!zs.length) return;
-  if (!confirm('체크한 ' + zs.length + '개 도메인에서 정적파일 캐시 규칙을 제거합니다.\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: "정적파일 캐시 규칙 제거", lead: "체크한 도메인에서 정적파일 캐시 규칙을 제거합니다.", facts: [['대상', zs.length + '개 도메인']], ok: "제거", danger: true }))) return;
   runDirect(zs, 'cache', false, '정적파일 캐시 규칙 제거');
 };
 $('#btnProxyOn').onclick  = () => askChange(targetZones(), 'combo', { proxied: true,  ssl: 'flexible' });
@@ -1495,8 +1610,8 @@ $('#btnRenameGroup').onclick = () => renameGroup(state.tab);
 $('#btnDelGroup').onclick = () => deleteGroup(state.tab);
 
 // 새로고침 = SSL·프록시만 (가벼움). 설정은 '설정 다시 읽기' 로 따로.
-$('#btnRefresh').onclick = async () => { if (loadRunning) return; await loadZones(); await fillStatus(true); };
-$('#btnConfig').onclick = async () => { if (loadRunning) return; await fillConfig(true); };
+$('#btnRefresh').onclick = async () => { if (loadRunning || jobOn) return; await loadZones(); await fillStatus(true); };
+$('#btnConfig').onclick = async () => { if (loadRunning || jobOn) return; await fillConfig(true); };
 
 // 도메인 검색 — 이름에 포함되면 표시, 검색 결과가 곧 체크(작업 대상)가 된다
 $('#q').oninput = () => {
@@ -1522,7 +1637,7 @@ for (const id of ['#dlg']) {
 // ESC 도 적용 중에는 막는다
 $('#dlg').addEventListener('cancel', (ev) => { if (state.busy) ev.preventDefault(); });
 
-setBusyCheck(() => state.busy); // 적용 중엔 로그아웃·작은 창 닫기를 막는다
+setBusyCheck(() => state.busy || jobOn); // 적용 중엔 로그아웃·작은 창 닫기를 막는다
 boot();
 syncView();
 </script>

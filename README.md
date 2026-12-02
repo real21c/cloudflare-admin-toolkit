@@ -19,6 +19,10 @@ It runs on your own Cloudflare Workers (free plan works). No external server, ze
 
 ![IP Rules — browse, classify and bulk-manage thousands of IP Access Rules](docs/ip-rules.png)
 
+![Bulk Redirects — the redirect list as a tree grouped by target; add · copy · edit · delete](docs/redirects.png)
+
+![Challenge check — manage one Managed Challenge rule as a list of addresses](docs/challenge.png)
+
 ---
 
 ## Why
@@ -31,17 +35,20 @@ This toolkit does that **per group, in one action**, with a **preview** of what 
 | Menu | What it does |
 |---|---|
 | **DNS · SSL/TLS** | Bulk-switch A/AAAA records pointing at your target server IP, per group, with the two headline actions **Proxied + Flexible** and **DNS only + Full** (preview → apply · revert). Bulk enable/disable a static-asset cache rule, Tiered Cache and Smart Tiered Cache. Zone groups |
-| **Security** | Apply · update · remove two WAF custom rules on every zone at once — **Scan check** blocks paths scanners probe (`.env`, `.git`, …) and **Crawler check** blocks listed User-Agents, at the edge. Pick the rule at the top, edit its expression (owner only); each zone shows applied / needs update / none. Other rules in the zone are kept, order included |
+| **Security › IP Rules** | Browse · search · classify (risky / unclear / safe — editable rules) · delete · change action on account IP Access Rules, in bulk. Optionally manages paired Allow exception rules on an asset zone; **위험차단** deletes only the asset-zone Allow rules left on risky IPs while keeping the account rules |
+| **Security › Scan check · Crawler check** | Apply · update · remove two WAF custom rules on every zone at once — **Scan check** blocks paths scanners probe (`.env`, `.git`, …) and **Crawler check** blocks listed User-Agents, at the edge. Pick the rule at the top, edit its expression (owner only); each zone shows applied / needs update / none. Other rules in the zone are kept, order included |
+| **Security › Challenge check** | Edits one WAF custom rule, **Challenge check** (action Managed Challenge), on a target zone as a list of addresses — `example.com` (whole site) · `example.com/admin` (paths starting with it) · `/wp-login.php` (that path on every site), one per line. Shows which lines change before applying; other rules in the zone are kept, order included |
+| **Bulk Redirects** | Shows the account's redirect list as a **tree grouped by target**. Add a source by typing just the domain under a group, **copy** a row or a whole group to add new ones with the same settings (group copy takes several sources, one per line), and click a row to edit or delete it in place. Modes (UI labels in Korean): `경로 그대로` keep path · `한 페이지로` one page · `직접 설정` custom. Each source domain's DNS is checked and flagged `프록시 꺼짐` proxy off · `레코드 없음` no record · `Cloudflare 에 없음` not on Cloudflare · `네임서버 대기` waiting for nameservers; when adding, a domain missing from Cloudflare is added as a zone (its two nameservers are shown) and a missing record gets `A 192.0.2.1` (proxied) |
 | **R2 Clean up** | Builds `rclone move` commands for moving R2 folders to a trash bucket — one folder, several folders at once (`--include`) or one by one (`for`, cmd). Set bucket · folders · trash · options once at the top and copy the line you need. It never touches R2 itself, so no extra token permission |
-| **IP Rules** | Browse · search · classify (risky / unclear / safe — editable rules) · delete · change action on account IP Access Rules, in bulk. Optionally manages paired Allow exception rules on an asset zone; **위험차단** deletes only the asset-zone Allow rules left on risky IPs while keeping the account rules |
 | **Change log** | Who / when / what, across domains, IP rules, OTP and settings — most recent 1,000 entries. Proxy · SSL changes can be reverted. Only changes made through the tool are recorded; dashboard changes don't appear in history but show up in status values on refresh |
-| **Settings** | Change the target IP, default group, cache TTL, asset zone, API-call budget and OTP issuer from the UI (owner only). The chip next to the title (e.g. v1.3.0) shows the tool version |
+| **Settings** | Change the target IP, default group, cache TTL, asset zone, Challenge check target zone, API-call budget and OTP issuer from the UI (owner only). The chip next to the title (e.g. v1.5.0) shows the tool version |
 | **Help** | Step-by-step install guide (in Korean) |
 
 UI
 - **Domain search** — the search box filters the list by name, and the filtered set becomes the work target (search → apply in one flow). The change log has its own text search (domain / content / person) and a type filter
 - **Per-domain toggles** — the proxy cloud (☁) and the SSL badge are clickable per domain, and so are the cache rule / Tiered / Smart values: click the cell on desktop, or the buttons in the expanded row on mobile (confirm dialog, logged like bulk actions)
 - **Works on phones** — drawer menu (☰), two-line domain rows; on desktop the sidebar collapses to an icon rail with the bottom-left toggle
+- **Menu** — grouped into sections (manage · history · system) like the Cloudflare dashboard, with Security as a two-level menu (IP Rules · Scan check · Crawler check · Challenge check). Each screen shows, under its title, where the same setting lives in the Cloudflare dashboard
 - **Theme** — system / light / dark, switched with the bottom-left toggle and remembered per browser
 
 Safeguards
@@ -65,6 +72,7 @@ Cloudflare dashboard → profile (top right) → **My Profile → API Tokens →
 | Token | Permissions |
 |---|---|
 | Domains → `CF_API_TOKEN` | `Zone · Zone · Read` / `Zone · DNS · Edit` / `Zone · Zone Settings · Edit` / `Zone · Cache Rules · Edit` / `Zone · Zone WAF · Edit` (Security)<br>Zone Resources: `Include · All zones from an account` |
+| Bulk Redirects (optional — add to the domain token) | `Account · Account Filter Lists · Edit` / `Account · Account Rulesets · Read` (shows the rule link) / to add new source domains, `Zone · Zone · Edit` instead of `Zone · Zone · Read`<br>Account Resources: `Include · (that account)` |
 | IP Rules → `CF_IP_TOKEN` (optional) | `Account · Account Firewall Access Rules · Edit` / `Zone · Firewall Services · Edit` / `Zone · Zone · Read` |
 
 Leave Client IP Filtering empty (Workers egress IPs change). The token value is shown only once — copy it right away. Instead of a separate `CF_IP_TOKEN`, you can add the IP Rules permissions to the domain token.
@@ -185,10 +193,12 @@ src/worker.js        Workers entry — login · sessions · TOTP · static files
 src/api.js           API (shared by local and Workers)
 src/core.js          Cloudflare API calls · scope calculation · cache rule
 src/ip-api.js        IP Rules API
+src/redirects-api.js Bulk Redirects API
+src/challenge-api.js Challenge check API
 src/settings.js      settings schema · validation
 src/store-d1.js      D1 storage (app_data · zone_state · change_log)
 src/otp.js           per-user TOTP · recovery codes
-public/              UI (index · security · ip · settings · help)
+public/              UI (index · security · challenge · ip · redirects · r2 · settings · help)
 ```
 
 Zero dependencies (the bundled QR generator `src/vendor/qrcode.mjs` is MIT-licensed).

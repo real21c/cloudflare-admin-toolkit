@@ -288,7 +288,17 @@ export function createIpApi({ store, config, log }) {
       // 목록 — 한 페이지(1000건)씩
       if (path === '/api/ip/rules' && method === 'GET') {
         const page = Math.max(1, Math.min(500, Number(query.get('page')) || 1));
-        const j = await cf('GET', base(scope, id) + '?page=' + page + '&per_page=' + PER_PAGE);
+        // mode — 존 목록은 상속된 계정 Rule(Challenge 수천 건)이 섞여 와서, 자산존 Allow 만 볼 땐 whitelist 로 걸러 받는다.
+        // Cloudflare 가 이 조건을 거절하면 거르지 않고 다시 받는다 (화면이 다시 거른다)
+        const mode = String(query.get('mode') || '');
+        const MODES = ['block', 'challenge', 'whitelist', 'js_challenge', 'managed_challenge'];
+        const qs = '?page=' + page + '&per_page=' + PER_PAGE;
+        let j;
+        if (MODES.includes(mode)) {
+          try { j = await cf('GET', base(scope, id) + qs + '&mode=' + mode); }
+          catch (e) { if (e.status !== 400) throw e; }
+        }
+        if (!j) j = await cf('GET', base(scope, id) + qs);
         const list = j.result || [];
         const rules = [];
         for (const r of list) {
@@ -297,7 +307,9 @@ export function createIpApi({ store, config, log }) {
           rules.push(normalize(r));
         }
         const perPage = (j.result_info && j.result_info.per_page) || PER_PAGE;
-        return ok({ scope, page, rules, more: list.length > 0 && list.length >= perPage, zoneName: id.zoneName });
+        // total · got — 화면 위 진행 막대용 (존 목록은 상속된 계정 Rule도 세므로 걸러내기 전 건수로)
+        const total = j.result_info && Number.isFinite(j.result_info.total_count) ? j.result_info.total_count : null;
+        return ok({ scope, page, rules, more: list.length > 0 && list.length >= perPage, total, got: list.length, perPage, zoneName: id.zoneName });
       }
 
       // Action 변경 — 항목당 1회

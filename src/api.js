@@ -7,6 +7,8 @@ import {
   WAF_RULES, normExpr, ruleState, otherRules, validateScanExpr,
 } from './core.js';
 import { createIpApi } from './ip-api.js';
+import { createChallengeApi } from './challenge-api.js';
+import { createRedirectsApi } from './redirects-api.js';
 import { createStoreData } from './log-store.js';
 import { FIELDS, SECTIONS, loadSettings, applySettings, pickDefaults, validateField, fieldLabel, isField } from './settings.js';
 import { VERSION } from './version.js';
@@ -472,6 +474,16 @@ export function createApi({ store, config, data }) {
       };
     }
 
+    // Challenge 메뉴 — 대상 존의 'Challenge check' 규칙 하나
+    if (path.startsWith('/api/challenge')) {
+      return createChallengeApi({ cf, store, config, appendLog })(method, path, query, body || {});
+    }
+
+    // Bulk Redirects 메뉴 — 계정 리다이렉트 목록을 도착 도메인별로
+    if (path.startsWith('/api/redirects')) {
+      return createRedirectsApi({ cf, store, config, appendLog })(method, path, query, body || {});
+    }
+
     if (path === '/api/verify' && method === 'GET') {
       const info = await cf.verify();
       return { status: 200, body: { ok: true, status: info.status, expiresOn: info.expires_on || null } };
@@ -524,6 +536,7 @@ export function createApi({ store, config, data }) {
           // 한 번에 처리할 zone 수 상한 (Workers 무료는 요청당 subrequest 50개 제한)
           maxZonesPerCall: config.maxZonesPerCall,
           cacheRuleExpr: CACHE_RULE_EXPR,
+          pairZone: config.ipPairZoneName || '',   // IP Rules 짝 존 — DNS 화면 맨 위 고정
         },
       };
     }

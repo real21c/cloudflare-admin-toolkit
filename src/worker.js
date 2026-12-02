@@ -30,7 +30,19 @@ import { loadSettings, applySettings, pickDefaults } from './settings.js';
 const DEFAULT_OTP_ISSUER = 'CF Admin';
 
 // 저장소 — D1(DB). kv 는 KV 모양(get · put · delete · list)이라 OTP · 로그인 코드가 키 · 값으로 쓴다
-const kvOf = (env) => createD1Kv(env.DB);
+// 로그인 확인에 쓰는 두 값(세션 epoch · OTP 기기 목록)은 isolate 안에 잠깐 기억한다 — 화면 파일 · API 요청마다 D1 을 두 번씩 읽어 느렸다.
+// 이 isolate 에서 두 값을 쓰면 바로 지우고, 다른 isolate 에서 바꾼 것은 길어야 AUTH_TTL 안에 반영된다.
+const AUTH_TTL = 20000;
+let authCache = null; // { at, epoch, list }
+const AUTH_KEYS = new Set(['sess:epoch', 'otp:devices']);
+const kvOf = (env) => {
+  const kv = createD1Kv(env.DB);
+  const drop = (k) => { if (AUTH_KEYS.has(k)) authCache = null; };
+  return Object.assign(Object.create(kv), {
+    put: (k, ...a) => { drop(k); return kv.put(k, ...a); },
+    delete: (k, ...a) => { drop(k); return kv.delete(k, ...a); },
+  });
+};
 const dataOf = (env) => createD1Data(env.DB);
 
 const json = (status, body, extra) =>
@@ -77,8 +89,12 @@ async function sessionOf(request, env) {
   const kv = kvOf(env);
   const s = await parseSession(env.SESSION_SECRET, readCookie(request, COOKIE_NAME));
   if (!s) return null;
-  if (s.epoch !== (await epochGet(kv))) return null;
-  const list = await loadDevices(kv);
+  if (!authCache || Date.now() - authCache.at >= AUTH_TTL) {
+    const [epoch, devices] = await Promise.all([epochGet(kv), loadDevices(kv)]);
+    authCache = { at: Date.now(), epoch, list: devices };
+  }
+  if (s.epoch !== authCache.epoch) return null;
+  const list = structuredClone(authCache.list); // 부르는 쪽이 고쳐도 기억해 둔 것은 그대로
   if (!list.length) return s.dev === '-' ? { dev: null, list } : null;
   const dev = list.find((d) => d.id === s.dev);
   if (!dev || !dev.enabled || (dev.gen || 0) !== s.gen) return null;
@@ -366,6 +382,8 @@ export default {
         otpIssuer: env.OTP_ISSUER || DEFAULT_OTP_ISSUER,
         // 정적파일 캐시 규칙 이름 — 비우면 기본 이름. 예전 이름으로 규칙을 걸어 둔 곳은 그 이름
         cacheRuleName: env.CACHE_RULE_NAME || '',
+        // Challenge check — 규칙을 넣을 존
+        challengeZone: env.CHALLENGE_ZONE || '',
       };
       // 설정 메뉴에서 바꾼 값을 기본값(wrangler.jsonc) 위에 덮는다. 설정을 바꿀 수 있는 사람 = OTP 관리자 (OTP 가 없으면 로그인한 사람)
       const config = Object.assign(applySettings(base, await loadSettings(store)), {

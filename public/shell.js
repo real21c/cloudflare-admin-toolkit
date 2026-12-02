@@ -11,18 +11,27 @@ export const el = (t, c, txt) => { const e = document.createElement(t); if (c) e
 // ── 왼쪽 메뉴 ────────────────────────────────────────────────
 const ICON = {
   globe: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
-  shield: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/></svg>',
   list: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   gear: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   help: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 3.9M12 17h.01"/></svg>',
   bucket: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
+  link: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>',
   lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  redirect: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10a5 5 0 0 1 0 10H6"/><path d="M9 12l-4 4 4 4"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
 };
 const MENU = [
   { sec: '관리' },
   { key: 'domains', href: '/', label: 'DNS · SSL/TLS', icon: ICON.globe },
-  { key: 'ip', href: '/ip.html', label: 'IP Rules', icon: ICON.shield },
-  { key: 'security', href: '/security.html', label: 'Security', icon: ICON.lock },
+  // 2단 — Cloudflare 의 Security › Security rules 와 같은 묶음 (2026-11-28 IP Rules 도 여기로)
+  //   IP Rules = IP access rules · 나머지 셋 = Custom rules
+  { key: 'security', label: 'Security', icon: ICON.lock, children: [
+    { key: 'ip', href: '/ip.html', label: 'IP Rules' },
+    { key: 'scan', href: '/security.html?rule=scan', label: 'Scan check' },
+    { key: 'crawler', href: '/security.html?rule=crawler', label: 'Crawler check' },
+    { key: 'challenge', href: '/challenge.html', label: 'Challenge check' },
+  ] },
+  { key: 'redirects', href: '/redirects.html', label: 'Bulk Redirects', icon: ICON.redirect },
   { key: 'r2', href: '/r2.html', label: 'R2 Clean up', icon: ICON.bucket },
   { sec: '기록' },
   { key: 'log', href: '/#log', label: '변경 이력', icon: ICON.list },
@@ -35,7 +44,9 @@ const isIndex = (p) => p === '/' || p === '/index.html';
 export function currentMenu() {
   const p = location.pathname;
   if (p === '/ip.html' || p === '/ip') return 'ip'; // Workers 는 /ip.html 을 /ip 로 돌려보낸다
-  if (p === '/security.html' || p === '/security') return 'security';
+  if (p === '/security.html' || p === '/security') return new URLSearchParams(location.search).get('rule') === 'crawler' ? 'crawler' : 'scan';
+  if (p === '/challenge.html' || p === '/challenge') return 'challenge';
+  if (p === '/redirects.html' || p === '/redirects') return 'redirects';
   if (p === '/r2.html' || p === '/r2') return 'r2';
   if (p === '/settings.html' || p === '/settings') return 'settings';
   if (p === '/help.html' || p === '/help') return 'help';
@@ -71,8 +82,39 @@ function renderSide() {
   side.append(nav);
   document.body.classList.toggle('side-collapsed', sideCollapsed);
   const cur = currentMenu();
+  const CHEV = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
   for (const m of MENU) {
     if (m.sec) { nav.append(el('div', 'sec', m.sec)); continue; }
+    if (m.children) {
+      const inside = m.children.some((c) => c.key === cur);
+      let open = inside;
+      try { if (!inside) open = localStorage.getItem('side-grp-' + m.key) === '1'; } catch (e) { /* 무시 */ }
+      const g = el('div', 'grp' + (open ? ' open' : '') + (inside ? ' here' : '')); // 'cur' 는 화면 쪽 클래스와 겹쳐서 'here'
+      const a = el('a', 'gp');
+      a.href = m.children[0].href;
+      a.title = m.label;
+      a.innerHTML = m.icon;
+      a.append(el('span', null, m.label));
+      a.insertAdjacentHTML('beforeend', CHEV);
+      a.onclick = (e) => {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (document.body.classList.contains('side-collapsed') && !document.body.classList.contains('nav-open') && window.matchMedia('(min-width: 801px)').matches) return; // 접힌 레일 — 첫 하위 메뉴로 이동
+        e.preventDefault();
+        g.classList.toggle('open');
+        try { localStorage.setItem('side-grp-' + m.key, g.classList.contains('open') ? '1' : '0'); } catch (err) { /* 무시 */ }
+      };
+      const sub = el('div', 'sub');
+      for (const c of m.children) {
+        const ca = el('a', c.key === cur ? 'on' : '');
+        ca.href = c.href; ca.title = c.label;
+        ca.append(el('span', null, c.label));
+        ca.onclick = () => document.body.classList.remove('nav-open');
+        sub.append(ca);
+      }
+      g.append(a, sub);
+      nav.append(g);
+      continue;
+    }
     const a = el('a', m.key === cur ? 'on' : '');
     a.href = m.href;
     a.title = m.label; // 접었을 때 툴팁
@@ -199,6 +241,8 @@ export function miniOpen(title, build, showOk) {
     const b = $('#miniB'); b.innerHTML = '';
     $('#miniOk').classList.toggle('hide', !showOk);
     $('#miniOk').textContent = '확인';
+    $('#miniOk').classList.remove('danger-fill');
+    d.classList.remove('wide');
     $('#miniOk').disabled = false;
     $('#miniCancel').disabled = false;
 
@@ -221,6 +265,26 @@ export function askText(title, value, placeholder) {
     $('#miniOk').onclick = () => finish(inp.value.trim() || null);
     return inp;
   }, true);
+}
+
+// 확인 창 (브라우저 confirm 대체) — 확인을 누르면 true
+//   { title, lead: 한 줄 설명, facts: [[이름, 값] …], code: 여러 줄 글(조건식 등), notes: [작은 안내 …], ok: 버튼 글자, danger: 빨간 버튼 }
+export function askConfirm(o) {
+  return miniOpen(o.title, (b, finish) => {
+    if (o.lead) b.append(el('p', 'cf-lead', o.lead));
+    if (o.facts && o.facts.length) {
+      const box = el('div', 'cf-facts');
+      for (const [k, v] of o.facts) { const r = el('div', 'cf-row'); r.append(el('span', 'cf-k', k), el('span', 'cf-v', v)); box.append(r); }
+      b.append(box);
+    }
+    if (o.code) { b.append(el('pre', 'cf-code', o.code)); $('#mini').classList.add('wide'); } // 조건식처럼 여러 줄 그대로 — 창을 넓혀 줄이 꺾이지 않게
+    for (const n of (o.notes || []).filter(Boolean)) b.append(el('p', 'cf-note', n));
+    const ok = $('#miniOk');
+    ok.textContent = o.ok || '확인';
+    ok.classList.toggle('danger-fill', !!o.danger);
+    ok.onclick = () => finish(true);
+    return ok;
+  }, true).then((v) => v === true);
 }
 
 export function askChoice(title, options, current) {
@@ -430,7 +494,7 @@ async function otpOwnerStep(kind) {
 // ── 관리 화면 ──
 // '2026-09-25 13:26:34' → '2026-09-25(금) 13:26:34' (변경 이력과 같은 표기)
 const WHEN_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const fmtWhen = (s) => {
+export const fmtWhen = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(s || '');
   if (!m) return s || '—';
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
@@ -539,6 +603,11 @@ function init() {
   // 모바일 — 상단 바 맨 앞에 메뉴(☰) 버튼, 드로어 바탕 (데스크톱에선 CSS 로 숨김)
   const bar = document.querySelector('.topbar');
   if (bar) {
+    // 고정 바 높이 → --tb (그 아래에 붙는 요소들이 씀). 폰에서 버튼이 다음 줄로 가면 높이가 바뀐다
+    const setTb = () => document.documentElement.style.setProperty('--tb', bar.offsetHeight + 'px');
+    window.addEventListener('resize', setTb);
+    if (window.ResizeObserver) new ResizeObserver(setTb).observe(bar);
+    requestAnimationFrame(setTb); setTb();
     const nb = el('button', 'nav-btn');
     nb.type = 'button';
     nb.title = '메뉴';

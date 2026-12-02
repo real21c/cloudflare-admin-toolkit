@@ -2,11 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IP Rules · Cloudflare Admin Toolkit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/shell.css">
 <style>
   /* IP Rule */
@@ -15,47 +16,87 @@
   .ipmain { padding: 0 20px 20px; }
 
   /* 제목·검색·분류 버튼·선택 바까지 한 덩어리로 위에 고정. 표 머리글은 그 아래(--hdr)에 붙는다 */
-  #top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: 16px; }
+  #top { position: sticky; top: var(--tb, 56px); z-index: 5; background: var(--bg); padding-top: 16px; }
   .iphead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
   .iphead h1 { margin: 0; }
-  .stats { color: var(--dim); font-size: 13px; }
+  .stats { color: var(--dim); font-size: 14px; }
   .stats b { color: var(--text); font-weight: 600; }
-  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12.5px; }
+  /* 불러오는 동안만 작은 콘솔 모양(검정 · 흰 글씨) — 다 받으면 흐린 '조회 HH:MM' 로 돌아간다 */
+  #fetchedAt.console {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px;
+    background: #0b0b0b; color: #fff; border: 1px solid var(--line);
+    font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; /* 글꼴은 다른 화면과 같게 (고정폭은 한글이 없어 섞여 보였다) */
+  }
+  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; }
+  /* 좁아져도 버튼 글자는 꺾이지 않게 — 모자라면 버튼 단위로 다음 줄로 */
+  .iphead .right { flex-wrap: wrap; justify-content: flex-end; }
+  .iphead .right > * { flex: none; white-space: nowrap; }
   .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 0 6px; }
-  .toolbar input[type=text] { flex: 1; min-width: 260px; }
-  .cats { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 0 10px; }
-  .cats .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
-  .cats button b { font-weight: 600; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .toolbar input[type=text] { flex: 1; min-width: 180px; }
+  /* 검색칸 — Cloudflare 처럼 왼쪽 돋보기 */
+  #q { padding-left: 34px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center; }
+  /* 필터 — 성격별 묶음(분류 · 기간 · 경로 · 검색로봇). 묶음마다 하나만 고르고(맨 앞 '전체'), 묶음끼리는 함께 적용.
+     한 줄에 한 묶음, 묶음 이름은 같은 폭이라 버튼 시작이 세로로 맞는다 */
+  .cats { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 12px; }
+  .cats .fgroup { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; white-space: nowrap; height: 34px; }
+  /* 줄이 화면보다 길면(예: Action 다섯 가지가 다 있을 때) 페이지가 아니라 그 줄만 옆으로 밀린다 — 줄바꿈 없이 */
+  .cats .fgroup { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .cats .fgroup::-webkit-scrollbar { display: none; }
+  /* '전체' 는 아이콘 없이 — 네 줄의 '전체' 너비가 같다. 색 점은 위험 · 애매 · 안전(표의 색 점 범례)에만 */
+  .cats button[data-g] { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  /* '전체' 는 숫자가 바뀌어도 너비 그대로 — 최대 약 5만 건("전체 50,000")이 들어가는 폭으로 고정 */
+  .cats button[data-g][data-v=""] { width: 112px; justify-content: flex-start; } /* 왼쪽 정렬 — 네 줄의 '전체' 글자 · 숫자 시작이 세로로 맞는다 */
+  .cats .ftitle { color: var(--dim); font-size: 13px; width: 4.6em; flex: none; white-space: nowrap; }
+  .cats button.ghost { border-color: transparent; background: none; color: var(--dim); }
+  .cats button.ghost:hover { color: var(--text); }
+  .cats button b { font-weight: 400; color: var(--dim); margin-left: 4px; font-variant-numeric: tabular-nums; }
   .cat { display: inline-flex; align-items: center; gap: 6px; }
-  .cat::before { content: ''; width: 8px; height: 8px; background: var(--dimmer); }
+  .cat::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--dimmer); }
   .cat.attack::before { background: var(--red); }
   .cat.clean::before { background: var(--green); }
-  .cat.all::before { background: var(--cf-blue); }
-  .cat.active, .date.active, .pth.active { border-color: var(--cf-blue); background: var(--cf-blue-bg); }
+  .cat.all::before { content: none; }
+  .cats button.bot { display: inline-flex; align-items: center; gap: 6px; }
+  .cats button.bot .logo { width: 14px; height: 14px; flex: none; }
+  .cats button[data-g].active { border-color: var(--cf-blue); background: var(--cf-blue-bg); }
+  /* 표 위 한 줄 — 왼쪽 선택 막대(고르면 보임) · 오른쪽 위험 IP 차단(지금 목록에 하는 작업). 둘 다 숨으면 줄도 없앤다 */
+  .tblbar { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; min-height: 0; } /* margin 이 아니라 padding — 고정 영역 높이(--hdr)에 들어가야 스크롤할 때 표 머리글이 붙지 않는다 */
+  .tblbar:not(:has(> :not([hidden]))) { display: none; }
+  .tblbar #btnBlockAll { margin-left: auto; flex: none; }
+  .tblbar #btnBlockAll b { font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
   .bulk {
-    display: flex; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 10px;
-    background: var(--cf-blue-bg); border: 1px solid var(--cf-blue);
+    flex: 1; min-width: 0;
+    display: flex; gap: 8px; align-items: center; padding: 8px 12px;
+    background: var(--cf-blue-bg); border: 1px solid var(--cf-blue); border-radius: 8px;
   }
   .bulk b { color: var(--cf-blue); }
-  .banner { margin: 0 0 10px; padding: 10px 14px; border-left: 3px solid var(--red); background: var(--red-bg); color: var(--red); font-size: 13.5px; white-space: pre-wrap; }
-  .banner.amber { border-left-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+  /* 좁아져도 글자는 꺾이지 않게 — 줄어드는 건 Action 선택칸만 */
+  .bulk { white-space: nowrap; }
+  .bulk > * { flex: none; }
+  .bulk select { flex: 0 1 220px; min-width: 110px; }
+  .banner { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--red); border-radius: 8px; background: var(--red-bg); color: var(--red); font-size: 14px; white-space: pre-wrap; }
+  .banner.amber { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
 
   /* 표 — 이 페이지 표에만 적용 (공통 창의 표와 섞이지 않게) */
-  .iptbl { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--panel); border: 1px solid var(--line); }
-  .iptbl th, .iptbl td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; font-size: 13px; }
+  .iptbl { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .iptbl th, .iptbl td { padding: 4px 12px; height: 40px; line-height: 21px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: middle; font-size: 14px; }
+  .iptbl tr:first-child th:first-child { border-top-left-radius: 7px; }
+  .iptbl tr:first-child th:last-child { border-top-right-radius: 7px; }
+  .iptbl tbody tr:last-child td { border-bottom: none; }
+  .iptbl tbody tr:last-child td:first-child { border-bottom-left-radius: 7px; }
+  .iptbl tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
   .iptbl th {
-    color: var(--dim); font-weight: 600; font-size: 11.5px; letter-spacing: .03em; background: var(--panel);
-    border-bottom: 1px solid var(--line); position: sticky; top: var(--hdr, 150px); z-index: 4; white-space: nowrap;
+    color: var(--text); font-weight: 600; font-size: 14px; background: var(--panel);
+    border-bottom: 1px solid var(--line); position: sticky; top: calc(var(--tb, 56px) + var(--hdr, 150px)); z-index: 4; white-space: nowrap;
   }
   .iptbl th.sortable { cursor: pointer; user-select: none; }
   .iptbl th.sortable:hover { color: var(--text); }
   .iptbl th .arrow { color: var(--cf-blue); margin-left: 4px; }
   .iptbl tbody tr:hover td { background: var(--bg); }
   .iptbl tr.selected td { background: var(--cf-blue-bg); }
-  .iptbl td.ip { font-family: var(--mono); white-space: nowrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .iptbl td.ip { font-family: var(--mono); white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
   .iptbl td.ip > .ipwrap { display: flex; align-items: center; min-width: 0; }
   .iptbl td.ip .ipval { overflow: hidden; text-overflow: ellipsis; }
-  .iptbl td.time { font-family: var(--mono); white-space: nowrap; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .iptbl td.time { font-family: var(--mono); white-space: nowrap; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
   .iptbl td.url, .iptbl td.ua { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .iptbl td.ua { color: var(--dim); }
   .iptbl td.url .host { color: var(--dimmer); }
@@ -66,78 +107,113 @@
   .uri.attack mark { background: var(--red-bg); }
   .uri.clean mark { background: var(--green-bg); }
   .iptbl td.act { white-space: nowrap; }
-  .iptbl td.act select { height: 26px; padding: 0 22px 0 6px; font-size: 12.5px; }
+  .iptbl td.act select { height: 30px; padding: 0 24px 0 8px; font-size: 13px; border-radius: 6px; }
   select.mode.block { color: var(--red); }
   select.mode.challenge, select.mode.managed_challenge, select.mode.js_challenge { color: var(--amber); }
   select.mode.whitelist { color: var(--green); }
-  .tag { display: inline-block; font-size: 10.5px; padding: 0 5px; background: var(--line-soft); color: var(--dim); margin-left: 6px; vertical-align: middle; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 0 5px; border-radius: 4px; background: var(--line-soft); color: var(--dim); margin-left: 6px; vertical-align: middle; }
   .tag.pair { background: var(--green-bg); color: var(--green); }
-  .dot { display: inline-block; width: 8px; height: 8px; background: var(--dimmer); margin-right: 7px; vertical-align: middle; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--dimmer); margin-right: 7px; vertical-align: middle; }
   .dot.attack { background: var(--red); }
   .dot.clean { background: var(--green); }
-  button.icon { height: 24px; padding: 0 7px; font-size: 12px; line-height: 1; }
-  button.flag { height: 20px; padding: 0 5px; font-size: 11px; color: var(--dim); background: transparent; border-color: transparent; margin-left: 4px; vertical-align: middle; }
+  button.icon { height: 28px; padding: 0 8px; font-size: 13px; line-height: 1; border-radius: 6px; }
+  button.flag { height: 22px; padding: 0 6px; font-size: 12px; border-radius: 4px; color: var(--dim); background: transparent; border-color: transparent; margin-left: 4px; vertical-align: middle; }
   button.flag:hover { color: var(--text); border-color: var(--line); background: var(--panel); }
   .pager { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 12px; color: var(--dim); }
-  #loading { padding: 40px; text-align: center; color: var(--dim); background: var(--panel); border: 1px solid var(--line); }
+  .pager .pnav { display: flex; gap: 10px; align-items: center; }
+  .pager #pageSize { margin-left: auto; }
+  .pager .pnav:not([hidden]) + #pageSize { margin-left: 16px; }
+  /* 처음 화면 — 표 모양 뼈대가 바로 보이고, 목록이 오면 표가 부드럽게 나타난다 */
+  #loading { padding: 4px 12px 8px; text-align: left; font-size: 13px; color: var(--dim); }
+  #loading .lmsg { padding: 8px 0 4px; }
+  #loading .skel i { display: block; height: 14px; margin: 13px 0; border-radius: 4px; background: var(--line-soft); animation: skel 1.4s ease-in-out infinite; }
+  #loading .skel i:nth-child(odd) { width: 92%; } #loading .skel i:nth-child(3n) { width: 78%; }
+  @keyframes skel { 50% { opacity: .45; } }
+  #loading.slim { padding: 8px 12px; margin-bottom: 8px; }
+  #loading.slim .skel { display: none; }
+  #loading.slim .lmsg { padding: 0; }
+  #wrap { animation: fadein .25s ease-out; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  /* 맨 위 2px 주황 막대 — 받은 만큼 왼쪽부터 부드럽게 차오른다 (받은 건수 ÷ 전체 건수, 묶음 사이에도 조금씩 차서 멈춰 보이지 않게) */
+  #topload { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80; overflow: hidden; pointer-events: none; }
+  #topload i { display: block; height: 100%; background: var(--cf-orange); transform-origin: left center; transform: scaleX(0); will-change: transform; }
+  #topload.done { opacity: 0; transition: opacity .4s .15s; }
+  #loading { min-height: 0; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 
   /* 알림 */
   #toast { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 70; }
   .toast {
-    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--cf-blue);
-    padding: 10px 14px; min-width: 240px; max-width: 480px; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: pre-wrap; font-size: 13px;
+    background: var(--panel); border: 1px solid var(--cf-blue); border-radius: 8px;
+    padding: 10px 14px; min-width: 240px; max-width: 480px; box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: pre-wrap; font-size: 14px;
   }
-  .toast.ok { border-left-color: var(--green); }
-  .toast.err { border-left-color: var(--red); }
+  .toast.ok { border-color: var(--green); }
+  .toast.err { border-color: var(--red); }
 
   /* 분류 규칙 창 */
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 40px 20px; overflow: auto; }
-  .modal-box { background: var(--panel); border: 1px solid var(--line); width: min(1100px, 100%); max-height: calc(100vh - 80px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; width: min(1100px, 100%); max-height: calc(100vh - 80px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   .modal-head { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; background: var(--bg); }
-  .modal-head h2 { margin: 0; font-size: 15px; }
-  .modal-head .labels { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; }
+  .modal-head h2 { margin: 0; font-size: 16px; }
+  .modal-head .labels { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
   .modal-head .labels input { width: 80px; height: 28px; padding: 0 8px; }
   .modal-head .close { margin-left: auto; }
   .rule-add { display: flex; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); align-items: center; flex-wrap: wrap; }
   .rule-add input.pat { flex: 2; min-width: 240px; font-family: var(--mono); }
   .rule-add input.note { flex: 1; min-width: 160px; }
-  .rule-add .hint { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .rule-add .hint { color: var(--dim); font-size: 13px; white-space: nowrap; }
   .rule-tabs { display: flex; gap: 6px; padding: 10px 18px 0; }
   .rule-tabs button.active { border-color: var(--cf-blue); background: var(--cf-blue-bg); }
   .rule-tabs button b { margin-left: 4px; color: var(--dim); font-weight: 600; }
   .rule-list { overflow: auto; padding: 10px 18px 14px; }
   .rule-list table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .rule-list th, .rule-list td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: middle; font-size: 13px; }
-  .rule-list th { color: var(--dim); font-size: 11.5px; font-weight: 600; }
+  .rule-list th, .rule-list td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: middle; font-size: 14px; }
+  .rule-list th { color: var(--text); font-size: 14px; font-weight: 600; }
   .rule-list input.pat { width: 100%; font-family: var(--mono); height: 28px; padding: 0 8px; }
   .rule-list input.note { width: 100%; height: 28px; padding: 0 8px; }
   .rule-list select { height: 28px; padding: 0 22px 0 6px; }
   .rule-list .cnt { font-family: var(--mono); text-align: right; white-space: nowrap; }
   .rule-list .cnt.zero { color: var(--dimmer); }
-  .modal-foot { display: flex; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; flex-wrap: wrap; background: var(--bg); }
+  .modal-foot { display: flex; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; flex-wrap: wrap; background: var(--bg); }
   .modal-foot .spacer { flex: 1; }
-  .pill { display: inline-block; font-size: 10.5px; padding: 1px 6px; background: var(--line-soft); color: var(--dim); }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: var(--line-soft); color: var(--dim); }
 
   /* 일괄 처리 진행 화면 */
-  #progress { z-index: 55; background: rgba(0,0,0,.55); align-items: center; }
-  .prog-box { background: var(--panel); border: 1px solid var(--line); padding: 24px 28px; width: min(520px, 100%); text-align: center; box-shadow: 0 12px 48px rgba(0,0,0,.4); }
-  .prog-title { font-size: 15px; font-weight: 650; }
-  .prog-bar { height: 6px; background: var(--line-soft); overflow: hidden; margin: 16px 0 8px; }
+  /* 일괄 처리 — 화면을 막지 않고 오른쪽 아래 작업 상자에서 진행 (그동안 필터 · 검색 · 다른 선택 가능) */
+  #progress { position: fixed; right: 20px; bottom: 20px; z-index: 60; }
+  #progress .prog-box { width: min(340px, calc(100vw - 40px)); padding: 14px 16px; text-align: left; }
+  #progress .prog-title { font-size: 14px; }
+  #progress .prog-bar { margin: 10px 0 6px; }
+  #progress .prog-text { font-size: 13px; }
+  #progress .prog-sub { margin: 2px 0; font-size: 12.5px; min-height: 0; }
+  #progress .prog-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  #progress .prog-queue { flex: 1; color: var(--dim); font-size: 12.5px; }
+  body.jobrun #toast { bottom: 200px; }
+  .iptbl tr.busy td { opacity: .45; }
+  .prog-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px 28px; width: min(520px, 100%); text-align: center; box-shadow: 0 12px 48px rgba(0,0,0,.4); }
+  .prog-title { font-size: 16px; font-weight: 650; }
+  .prog-bar { height: 6px; background: var(--line-soft); border-radius: 3px; overflow: hidden; margin: 16px 0 8px; }
   #progFill { height: 100%; width: 0; background: var(--cf-orange); transition: width .2s; }
-  .prog-text { font-family: var(--mono); font-size: 14px; }
-  .prog-sub { color: var(--dim); font-size: 12.5px; min-height: 18px; margin: 4px 0 14px; }
+  .prog-text { font-family: var(--mono); font-size: 15px; }
+  .prog-sub { color: var(--dim); font-size: 13.5px; min-height: 18px; margin: 4px 0 14px; }
 
   /* 모바일 — 추가시간·User-Agent 열을 접는다.
      fixed 레이아웃은 display:none 해도 열 폭이 남으므로 폭을 0 으로 만든다 */
   @media (max-width: 800px) {
+    /* 폰 — 선택 막대 · 위험 IP 차단은 버튼 단위로 다음 줄로 (글자는 안 꺾임) */
+    .tblbar, .bulk { flex-wrap: wrap; }
     .toolbar input[type=text] { min-width: 0; }
     .rule-add input.pat, .rule-add input.note { min-width: 0; }
+    /* 필터 줄은 줄바꿈 없이 — 폰에선 줄마다 옆으로 밀어서 본다 (페이지 전체가 넓어지지 않게) */
+    .cats { align-items: stretch; }
+    .cats .fgroup { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .cats .fgroup::-webkit-scrollbar { display: none; }
+    .iptbl th, .iptbl td { padding-left: 6px; padding-right: 6px; }
     /* 폰에선 글자를 한 단계 키운다 */
-    .iptbl th, .iptbl td { font-size: 14px; }
-    .iptbl td.ip { font-size: 13.5px; }
-    .iptbl td.act select { font-size: 13.5px; height: 30px; }
-    .tag { font-size: 12px; }
-    .seg button { font-size: 14px; height: 34px; }
+    .iptbl th, .iptbl td { font-size: 15px; }
+    .iptbl td.ip { font-size: 14.5px; }
+    .iptbl td.act select { font-size: 14.5px; height: 30px; }
+    .tag { font-size: 13px; }
+    .seg button { font-size: 15px; height: 34px; }
     .iptbl col { width: auto !important; }
     .iptbl th:nth-child(1) { width: 32px; }
     .iptbl th:nth-child(2) { width: 112px; }
@@ -165,14 +241,12 @@
 
 <div class="topbar">
   <span class="logo">
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#f6821f" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
     </svg>
     Cloudflare Admin Toolkit
   </span>
   <span class="grow"></span>
-  <span class="meta" id="fetchedAt"></span>
-  <button class="tiny" id="btnRefresh" title="Cloudflare 에서 전체 목록 다시 가져오기">↻ 새로고침</button>
   <button class="tiny hide" id="btnOtp" title="로그인할 때 구글 OTP 6자리를 함께 받습니다">2단계 인증</button>
   <button class="tiny hide" id="btnLogout">로그아웃</button>
 </div>
@@ -187,52 +261,59 @@
     <h1>IP Rules</h1>
     <div class="stats">전체 <b id="cntTotal">-</b> · 표시 <b id="cntShown">-</b> · 선택 <b id="cntSel">0</b></div>
     <div class="right">
+      <span id="fetchedAt"></span>
+      <button id="btnRefresh" data-ico="refresh" title="Cloudflare 에서 전체 목록 다시 가져오기">새로고침</button>
+      <button id="btnRules" data-ico="gear" title="IP 를 위험 · 애매 · 안전으로 나누는 기준 보기 · 고치기">분류 규칙</button>
       <select id="scopeSel" hidden title="계정 Rule / 자산존 Rule"><option value="account">계정 Rule</option><option value="zone">존 Rule</option></select>
     </div>
   </div>
+  <div class="cfpath" title="같은 설정을 Cloudflare 대시보드에서 볼 수 있는 위치"><span class="cfp-k">Cloudflare</span><span class="cfp-v">[도메인 선택] <i>›</i> Security <i>›</i> Security rules <i>›</i> IP access rules</span></div>
 
   <div id="banner" class="banner" hidden></div>
 
   <section class="toolbar">
-    <input type="text" id="q" placeholder="검색 — IP, URL, User-Agent, 시간. 여러 단어는 공백으로 구분(모두 포함). Esc 로 지우기">
-    <select id="field" title="검색 대상">
-      <option value="all">전체</option>
-      <option value="value">IP</option>
-      <option value="url">URL</option>
-      <option value="ua">User-Agent</option>
-      <option value="time">시간</option>
-    </select>
-    <select id="modeFilter" title="Action 필터">
-      <option value="">Action 전체</option>
-      <option value="block">Block</option>
-      <option value="challenge">Interactive Challenge</option>
-      <option value="managed_challenge">Managed Challenge</option>
-      <option value="js_challenge">JS Challenge</option>
-      <option value="whitelist">Allow</option>
-    </select>
-    <select id="pageSize" title="페이지당 표시 수">
-      <option value="100">100개씩</option>
-      <option value="300">300개씩</option>
-      <option value="1000">1000개씩</option>
-      <option value="0">전체 표시</option>
-    </select>
+    <input type="text" id="q" placeholder="IP Rules 검색" title="여러 단어는 띄어 쓰면 모두 들어간 것만 · Esc 로 지우기">
   </section>
 
   <section class="cats" id="cats">
-    <button class="cat all active" data-cat=""><span class="lbl">전체</span><b>-</b></button>
-    <button class="cat attack" data-cat="attack" title="URL 또는 User-Agent 가 뻔한 공격/스캔 패턴"><span class="lbl">위험</span><b>-</b></button>
-    <button id="btnBlockAll" class="danger" disabled hidden title="현재 목록의 위험 IP 에 남아 있는 자산존 Allow Rule만 삭제"><span class="lbl">위험</span>차단<b>-</b></button>
-    <button class="cat gray" data-cat="gray" title="위험도 안전도 아닌 나머지"><span class="lbl">애매</span><b>-</b></button>
-    <button class="cat clean" data-cat="clean" title="css/js/이미지/폰트/문서 등 정적 파일, 브라우저 자동 요청"><span class="lbl">안전</span><b>-</b></button>
-    <button id="btnRules" title="분류 규칙 조회/수정">⚙ 규칙</button>
-    <span class="sep"></span>
-    <button class="date active" data-date="">기간 전체<b>-</b></button>
-    <button class="date" data-date="today" title="추가시간이 오늘인 것">오늘<b>-</b></button>
-    <button class="date" data-date="before" title="추가시간이 어제 이전인 것">어제까지<b>-</b></button>
-    <span class="sep"></span>
-    <button class="pth" data-path="num6" title="경로가 숫자 6자리뿐인 것 (예: /193961 — 게시글 번호로 보이는 옛 링크)">숫자 6자리<b>-</b></button>
+    <div class="fgroup" title="⚙ 규칙에서 정한 기준으로 IP 를 위험 · 애매 · 안전으로 나눕니다">
+      <span class="ftitle">분류</span>
+      <button class="cat all active" data-g="cat" data-v=""><span class="lbl">전체</span><b>-</b></button>
+      <button class="cat attack" data-g="cat" data-v="attack" title="URL 또는 User-Agent 가 뻔한 공격/스캔 패턴"><span class="lbl">위험</span><b>-</b></button>
+      <button class="cat gray" data-g="cat" data-v="gray" title="위험도 안전도 아닌 나머지"><span class="lbl">애매</span><b>-</b></button>
+      <button class="cat clean" data-g="cat" data-v="clean" title="css/js/이미지/폰트/문서 등 정적 파일, 브라우저 자동 요청"><span class="lbl">안전</span><b>-</b></button>
+    </div>
+    <div class="fgroup" title="Rule 이 추가된 날">
+      <span class="ftitle">기간</span>
+      <button class="active" data-g="date" data-v="">전체<b>-</b></button>
+      <button data-g="date" data-v="today" title="오늘 추가된 것">오늘<b>-</b></button>
+      <button data-g="date" data-v="yesterday" title="어제 추가된 것">어제<b>-</b></button>
+      <button data-g="date" data-v="week" title="오늘을 포함한 최근 7일 동안 추가된 것">최근 7일<b>-</b></button>
+      <button data-g="date" data-v="before" title="어제 이전에 추가된 것">어제까지<b>-</b></button>
+    </div>
+    <div class="fgroup" title="404 가 난 주소의 경로">
+      <span class="ftitle">경로</span>
+      <button class="active" data-g="path" data-v="">전체<b>-</b></button>
+      <button data-g="path" data-v="num6" title="경로가 숫자 6자리뿐인 것 (예: /193961 — 게시글 번호로 보이는 옛 링크)">숫자 6자리<b>-</b></button>
+    </div>
+    <div class="fgroup" title="검색로봇의 공식 IP 대역에 든 것 — 걸려 있으면 그 검색엔진 수집이 막힙니다">
+      <span class="ftitle">검색로봇</span>
+      <button class="active" data-g="bot" data-v="">전체<b>-</b></button>
+      <button class="bot" data-g="bot" data-v="naver"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#03C75A"/><path fill="#fff" d="M14.6 12.45 9.17 4.7H5.5v14.6h3.9v-7.75l5.43 7.75h3.67V4.7h-3.9z"/></svg>네이버<b>-</b></button>
+      <button class="bot" data-g="bot" data-v="google"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>구글<b>-</b></button>
+    </div>
+    <div class="fgroup" title="Rule 의 동작">
+      <span class="ftitle">Action</span>
+      <button class="active" data-g="mode" data-v="">전체<b>-</b></button>
+      <button data-g="mode" data-v="challenge">Interactive Challenge<b>-</b></button>
+      <button data-g="mode" data-v="block">Block<b>-</b></button>
+      <button data-g="mode" data-v="whitelist">Allow<b>-</b></button>
+      <button data-g="mode" data-v="managed_challenge">Managed Challenge<b>-</b></button>
+      <button data-g="mode" data-v="js_challenge">JS Challenge<b>-</b></button>
+    </div>
   </section>
 
+  <div class="tblbar">
   <section class="bulk" id="bulkBar" hidden>
     선택 <b id="bulkCnt">0</b>건 →
     <select id="bulkMode">
@@ -242,17 +323,20 @@
       <option value="js_challenge">JS Challenge</option>
       <option value="whitelist">Allow</option>
     </select>
-    <button id="btnBulkMode">Action 변경</button>
-    <button id="btnBulkDelete" class="danger">선택 삭제</button>
+    <button id="btnBulkMode" data-ico="swap">Action 변경</button>
+    <button id="btnBulkDelete" class="danger" data-ico="trash">선택 삭제</button>
     <button id="btnClearSel">선택 해제</button>
   </section>
+  <button id="btnBlockAll" class="danger" data-ico="shield" disabled hidden title="지금 목록의 위험 IP 에 남아 있는 자산존 Allow Rule 만 삭제 (계정 Rule 은 그대로)"><span class="lbl">위험</span> IP 차단<b>-</b></button>
+  </div>
 </div>
 
-<div id="loading">불러오는 중…</div>
+<div id="topload" class="done" aria-hidden="true"><i id="toploadFill"></i></div>
+<div id="loading"><div class="lmsg" id="loadingMsg">불러오는 중…</div><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="wrap" hidden>
   <table class="iptbl">
     <colgroup>
-      <col style="width:36px"><col style="width:170px"><col style="width:160px"><col style="width:32%"><col><col style="width:190px"><col style="width:44px">
+      <col style="width:36px"><col style="width:170px"><col style="width:196px"><col style="width:32%"><col><col style="width:190px"><col style="width:44px">
     </colgroup>
     <thead>
       <tr>
@@ -269,7 +353,13 @@
   </table>
   <div class="empty" id="empty" hidden>검색 결과가 없습니다.</div>
   <div class="pager" id="pager">
-    <button id="first" title="처음">«</button><button id="prev">‹ 이전</button><span id="pageInfo"></span><button id="next">다음 ›</button><button id="last" title="마지막">»</button>
+    <span class="pnav" id="pnav"><button id="first" title="처음">«</button><button id="prev">‹ 이전</button><span id="pageInfo"></span><button id="next">다음 ›</button><button id="last" title="마지막">»</button></span>
+    <select id="pageSize" title="한 쪽에 보일 줄 수">
+      <option value="100">100개씩</option>
+      <option value="300">300개씩</option>
+      <option value="1000">1000개씩</option>
+      <option value="0">전체 표시</option>
+    </select>
   </div>
 </div>
 
@@ -286,7 +376,7 @@
         <input type="text" data-label="attack" maxlength="20" title="위험 분류 이름">
         <input type="text" data-label="gray" maxlength="20" title="애매 분류 이름">
         <input type="text" data-label="clean" maxlength="20" title="안전 분류 이름">
-        <button id="btnLabels">이름 저장</button>
+        <button id="btnLabels" data-ico="check">이름 저장</button>
       </div>
       <button id="btnRulesClose" class="close">닫기</button>
     </div>
@@ -297,7 +387,7 @@
       <input type="text" id="raPattern" class="pat" placeholder="예: /.env   gcp-sa.json   /api/session/properties">
       <input type="text" id="raNote" class="note" placeholder="설명 (선택)">
       <span id="raCount" class="hint"></span>
-      <button id="btnRuleAdd">추가</button>
+      <button id="btnRuleAdd" data-ico="plus">추가</button>
     </div>
     <div class="rule-tabs" id="ruleTabs">
       <button data-tab="attack" class="active"><span class="lbl">위험</span><b></b></button>
@@ -315,44 +405,105 @@
     <div class="modal-foot">
       <span>판정 순서: <b id="ordLbl"></b> → 아무 규칙에도 안 걸리면 <b id="defLbl"></b>. URL 규칙은 도메인을 뺀 경로(+쿼리)에, 안전 규칙은 쿼리를 뺀 경로에 적용. 수정하면 바로 저장됩니다.</span>
       <span class="spacer"></span>
-      <button id="btnRulesReset">기본값 복원</button>
+      <button id="btnRulesReset" data-ico="undo">기본값 복원</button>
     </div>
   </div>
 </div>
 
-<div id="progress" class="modal" hidden>
+<div id="progress" hidden>
   <div class="prog-box">
     <div class="prog-title" id="progTitle">처리 중…</div>
     <div class="prog-bar"><div id="progFill"></div></div>
     <div class="prog-text" id="progText">0 / 0</div>
     <div class="prog-sub" id="progSub"></div>
     <div class="prog-sub" id="progRate" title="Cloudflare API 한도는 5분에 1200회 (대시보드·404 가드와 합산). 그 아래로 스스로 늦춰서 처리합니다."></div>
-    <button id="progStop">중지</button>
+    <div class="prog-foot"><span class="prog-queue" id="progQueue"></span><button id="progStop" class="tiny">중지</button></div>
   </div>
 </div>
 
 <div id="toast"></div>
 
 <script type="module">
-import { setBusyCheck } from '/shell.js';
+import { setBusyCheck, fmtWhen, askConfirm } from '/shell.js';
 
 const MODE_LABEL = { block: 'Block', challenge: 'Interactive Challenge', managed_challenge: 'Managed Challenge', js_challenge: 'JS Challenge', whitelist: 'Allow' };
 const CATS = ['attack', 'gray', 'clean'];
 const $ = (id) => document.getElementById(id);
 const el = {
-  q: $('q'), field: $('field'), modeFilter: $('modeFilter'), pageSize: $('pageSize'),
+  q: $('q'), pageSize: $('pageSize'),
   tbody: $('tbody'), chkAll: $('chkAll'), bulkBar: $('bulkBar'), bulkCnt: $('bulkCnt'), bulkMode: $('bulkMode'),
   cntTotal: $('cntTotal'), cntShown: $('cntShown'), cntSel: $('cntSel'), fetchedAt: $('fetchedAt'),
-  pageInfo: $('pageInfo'), prev: $('prev'), next: $('next'), first: $('first'), last: $('last'), pager: $('pager'), empty: $('empty'),
-  loading: $('loading'), wrap: $('wrap'), banner: $('banner'), scopeSel: $('scopeSel'),
+  pageInfo: $('pageInfo'), prev: $('prev'), next: $('next'), first: $('first'), last: $('last'), pager: $('pager'), pnav: $('pnav'), empty: $('empty'),
+  loading: $('loading'), loadingMsg: $('loadingMsg'), topload: $('topload'), toploadFill: $('toploadFill'), wrap: $('wrap'), banner: $('banner'), scopeSel: $('scopeSel'),
   cats: $('cats'), modal: $('rulesModal'), ruleBody: $('ruleBody'), ruleEmpty: $('ruleEmpty'), ruleTabs: $('ruleTabs'),
   raCat: $('raCat'), raField: $('raField'), raType: $('raType'), raPattern: $('raPattern'), raNote: $('raNote'), raCount: $('raCount'),
 };
 
 let all = [], shown = [], selected = new Set();
-let page = 1, pages = 1, sortKey = 'time', sortDir = -1, scope = 'account', catFilter = '', dateFilter = '', pathFilter = '';
-// 경로 필터: num6 = "/193961" 처럼 숫자 6자리만 있는 경로 (쿼리 제외)
-const PATH_FILTERS = { num6: (r) => /^\/\d{6}$/.test(((r.pp && r.pp.path) || '').split('?')[0].split('#')[0]) };
+let page = 1, pages = 1, sortKey = 'time', sortDir = -1, scope = 'account', catFilter = '', dateFilter = '', pathFilter = '', botFilter = '', modeFilter = '';
+// '경로' 묶음 (PATH_FILTERS) 과 '검색로봇' 묶음 (BOT_V4 대역)
+//   num6   '/193961' 처럼 숫자 6자리만 있는 경로 (쿼리 제외)
+//   naver  네이버 검색로봇 IP — searchadvisor.naver.com/doc/naverbot.json (2024-07-12)
+//   google 구글 크롤러 IP — developers.google.com/static/search/apis/ipranges/ 의
+//          googlebot · special-crawlers · user-triggered-fetchers-google (2026-11-24). 겹치는 대역은 합침.
+//          IPv6 는 모두 2001:4860:4801::/48 안이라 그 앞자리로 본다.
+//   목록이 바뀌면 위 주소에서 다시 받아 아래 문자열만 바꾼다.
+const BOT_V4 = {
+  naver:
+    '110.93.146.32/29 110.93.150.21/32 110.93.150.22/31 110.93.150.24/29 110.93.150.32/27 110.93.150.64/26 ' +
+    '110.93.150.128/26 110.93.150.192/28 110.93.150.208/29 110.93.150.216/30 110.93.150.220/32 114.111.32.21/32 ' +
+    '114.111.32.22/31 114.111.32.24/29 114.111.32.32/27 114.111.32.64/26 114.111.32.128/26 114.111.32.192/28 ' +
+    '114.111.32.208/29 114.111.32.216/30 114.111.32.220/32 125.209.235.167/32 125.209.235.168/29 125.209.235.176/29 ' +
+    '125.209.235.184/31 125.209.235.186/32 211.249.46.21/32 211.249.46.22/31 211.249.46.24/29 211.249.46.32/27 ' +
+    '211.249.46.64/26 211.249.46.128/26 211.249.46.192/28 211.249.46.208/29 211.249.46.216/30 211.249.46.220/32 ',
+  google:
+    '34.22.85.0/27 34.64.82.64/28 34.65.242.112/28 34.80.50.80/28 34.88.194.0/28 34.89.10.80/28 34.89.198.80/28 ' +
+    '34.96.162.48/28 34.100.182.96/28 34.101.50.144/28 34.118.66.0/28 34.118.254.0/28 34.126.178.96/28 ' +
+    '34.146.150.144/28 34.147.110.144/28 34.151.74.144/28 34.152.50.64/28 34.154.114.144/28 34.155.98.32/28 ' +
+    '34.165.18.176/28 34.175.160.64/28 34.176.130.16/28 35.247.243.240/28 64.233.172.0/23 66.102.6.0/23 ' +
+    '66.102.8.0/23 66.249.64.0/23 66.249.66.0/24 66.249.67.0/26 66.249.67.64/27 66.249.68.0/22 66.249.72.0/22 ' +
+    '66.249.76.0/23 66.249.78.0/24 66.249.79.0/26 66.249.79.64/27 66.249.79.128/25 66.249.80.0/22 66.249.84.0/24 ' +
+    '66.249.85.0/25 66.249.85.128/26 66.249.87.0/24 66.249.88.0/22 66.249.92.0/23 72.14.199.0/24 74.125.148.0/23 ' +
+    '74.125.150.0/25 74.125.150.128/26 74.125.150.192/27 74.125.151.0/24 74.125.208.0/24 74.125.209.0/25 ' +
+    '74.125.209.128/26 74.125.209.192/27 74.125.210.0/24 74.125.211.0/25 74.125.212.0/24 74.125.213.0/25 ' +
+    '74.125.214.0/23 74.125.216.0/22 108.177.2.0/24 142.250.32.0/24 142.250.33.0/25 142.250.33.128/27 ' +
+    '172.253.180.0/26 172.253.180.64/27 172.253.181.0/24 172.253.182.0/25 172.253.182.128/27 172.253.183.0/24 ' +
+    '192.178.4.0/24 192.178.5.0/27 192.178.6.0/23 192.178.8.0/25 192.178.8.128/27 192.178.9.0/24 192.178.10.0/25 ' +
+    '192.178.10.128/27 192.178.11.0/24 192.178.12.0/25 192.178.12.128/26 192.178.12.192/27 192.178.13.0/24 ' +
+    '192.178.14.0/27 192.178.15.0/24 192.178.16.0/24 192.178.17.0/27 209.85.238.0/24 ',
+};
+const ip4num = (s) => { const p = String(s).split('.'); if (p.length !== 4 || p.some((x) => !/^\d{1,3}$/.test(x))) return -1; return ((+p[0] * 256 + +p[1]) * 256 + +p[2]) * 256 + +p[3]; };
+const BOT_RANGES = Object.fromEntries(Object.entries(BOT_V4).map(([k, s]) => [k, s.trim().split(/\s+/).map((c) => {
+  const [ip, len] = c.split('/'); const start = ip4num(ip); return [start, start + 2 ** (32 - +len) - 1];
+})]));
+// 규칙 값(IP · 대역 · IPv6)이 그 로봇 대역 안인지. 대역 규칙(1.2.3.0/24)은 시작 주소로 본다
+function inBot(key, value) {
+  const v = String(value || '').split('/')[0].toLowerCase();
+  if (v.includes(':')) return key === 'google' && /^2001:4860:4801:/.test(v);
+  const n = ip4num(v);
+  return n >= 0 && BOT_RANGES[key].some(([a, b]) => n >= a && n <= b);
+}
+const PATH_FILTERS = {
+  num6: (r) => /^\/\d{6}$/.test(((r.pp && r.pp.path) || '').split('?')[0].split('#')[0]),
+};
+// 네이버 · 구글 버튼에 마우스를 올리면 보는 대역을 "시작 ~ 끝" 으로 보여 준다 (위 목록에서 만들어 목록과 항상 같다)
+const BOT_INFO = {
+  naver: '네이버 검색로봇 IP — 네이버 공식 목록 naverbot.json (2024-07-12)',
+  google: '구글 크롤러 IP — 구글 공식 목록 googlebot · special-crawlers · user-triggered-fetchers (2026-11-24)',
+};
+function botTitle(key) {
+  const s = (n) => [Math.floor(n / 16777216), Math.floor(n / 65536) % 256, Math.floor(n / 256) % 256, n % 256].join('.');
+  const m = [];
+  for (const [a, b] of [...BOT_RANGES[key]].sort((x, y) => x[0] - y[0])) {
+    const t = m[m.length - 1];
+    if (t && a <= t[1] + 1) t[1] = Math.max(t[1], b); else m.push([a, b]);
+  }
+  return BOT_INFO[key] + '\n' + m.map(([a, b]) => s(a) + ' ~ ' + s(b)).join('\n') + (key === 'google' ? '\n2001:4860:4801:: (IPv6)' : '');
+}
+for (const k of Object.keys(BOT_V4)) {
+  const b = document.querySelector(`#cats button[data-g="bot"][data-v="${k}"]`);
+  if (b) b.title = botTitle(k);
+}
 let configured = false, cfgOk = false, zoneEnabled = false, zoneName = '자산존', maxCalls = 40;
 // 자산존 Allow Rule — IP → 그 IP 의 404 가드 Allow Rule id 목록 (계정 Rule을 지울 때 같이 지운다)
 // pairsOk — 자산존 Allow 목록을 제대로 받았는지. 못 받았으면 계정 Rule 삭제·위험차단을 막는다 (자산존 Allow 가 고아로 남으므로)
@@ -444,8 +595,8 @@ function compileFilters(cfg) {
     if (r.type === 'regex') { try { re = new RegExp(r.pattern, 'i'); } catch { re = null; } }
     return { ...r, re, text: r.pattern.toLowerCase() };
   });
-  for (const b of document.querySelectorAll('#cats button.cat[data-cat], #ruleTabs button[data-tab]')) {
-    const c = b.dataset.cat || b.dataset.tab;
+  for (const b of document.querySelectorAll('#cats button[data-g="cat"], #ruleTabs button[data-tab]')) {
+    const c = b.dataset.g ? b.dataset.v : b.dataset.tab;
     if (c) b.querySelector('.lbl').textContent = L(c);
   }
   $('btnBlockAll').querySelector('.lbl').textContent = L('attack');
@@ -509,20 +660,53 @@ function urlTitle(r) {
   return `${L(r.cat)} · ${why}\n${r.url || r.notes}`;
 }
 
+// ---------- 맨 위 진행 막대 ----------
+const bar = { on: false, shown: 0, target: 0, cap: 0, ending: false, raf: 0 };
+function barFrame() {
+  if (!bar.on) return;
+  bar.target += Math.max(0, bar.cap - bar.target) * 0.015;      // 기다리는 동안에도 조금씩
+  bar.shown += (bar.target - bar.shown) * 0.1;                    // 목표까지 미끄러지듯
+  el.toploadFill.style.transform = 'scaleX(' + bar.shown.toFixed(4) + ')';
+  if (bar.ending && bar.shown > 0.995) {
+    bar.on = false; el.toploadFill.style.transform = 'scaleX(1)'; el.topload.classList.add('done'); return;
+  }
+  bar.raf = setTimeout(barFrame, 16); // 탭이 뒤에 있어도 멈추지 않게 (requestAnimationFrame 은 숨은 탭에서 멈춘다)
+}
+function barStart() {
+  clearTimeout(bar.raf);
+  Object.assign(bar, { on: true, shown: 0, target: 0.03, cap: 0.12, ending: false });
+  el.toploadFill.style.transform = 'scaleX(0)';
+  el.topload.classList.remove('done');
+  bar.raf = setTimeout(barFrame, 16);
+}
+function barSet(target, cap) { bar.target = Math.max(bar.target, target); bar.cap = Math.max(bar.target, cap); }
+function barEnd() { if (!bar.on) return; bar.ending = true; bar.target = bar.cap = 1; }
+
 // ---------- load ----------
 // 목록은 1000건씩 페이지로 받는다 (Workers 는 요청당 외부 호출 50개 제한)
-async function fetchAll(sc, label) {
+function setLoadMsg(text) { text = text.trim(); el.loadingMsg.textContent = text; el.fetchedAt.textContent = text; el.fetchedAt.title = ''; el.fetchedAt.classList.add('console'); }
+async function fetchAll(sc, label, onPage, range = [0, 1], mode = '') {
   const out = new Map(); // id 로 중복 제거
+  const [lo, hi] = range;
+  let raw = 0;
+  barSet(lo + (hi - lo) * 0.02, lo + (hi - lo) * 0.25);
   for (let p = 1; p <= 500; p++) {
-    await acquire(1, (s) => { el.loading.textContent = `${label} — Cloudflare API 한도 대기 ${Math.ceil(s.waitMs / 1000)}초`; });
-    el.loading.textContent = `${label} — ${out.size.toLocaleString()}건 받음, ${p}번째 묶음(1000건) 요청 중…`;
+    await acquire(1, (s) => setLoadMsg(`API 한도 대기 ${Math.ceil(s.waitMs / 1000)}초`));
+    if (p === 1) setLoadMsg(`${label} 불러오는 중`);
     let j;
     for (let attempt = 0; ; attempt++) {
-      try { j = await api('GET', `/api/ip/rules?scope=${sc}&page=${p}`); break; }
-      catch (e) { if (!e.rate || attempt >= 4) throw e; await acquire(1, (s) => { el.loading.textContent = `${label} — Cloudflare API 한도 대기 ${Math.ceil(s.waitMs / 1000)}초`; }); }
+      try { j = await api('GET', `/api/ip/rules?scope=${sc}&page=${p}${mode ? '&mode=' + mode : ''}`); break; }
+      catch (e) { if (!e.rate || attempt >= 4) throw e; await acquire(1, (s) => setLoadMsg(`API 한도 대기 ${Math.ceil(s.waitMs / 1000)}초`)); }
     }
     if (j.zoneName) zoneName = j.zoneName;
     for (const r of j.rules) out.set(r.id, r);
+    raw += j.got != null ? j.got : j.rules.length;
+    if (j.more) setLoadMsg(j.total ? `${label} 불러오는 중 ${Math.min(raw, j.total).toLocaleString()} / ${j.total.toLocaleString()}` : `${label} 불러오는 중 ${raw.toLocaleString()}건`);
+    if (j.total) {
+      const per = j.perPage || 1000;
+      barSet(lo + (hi - lo) * Math.min(1, raw / j.total), lo + (hi - lo) * Math.min(1, (raw + per) / j.total) * 0.97);
+    } else barSet(lo + (hi - lo) * 0.5, lo + (hi - lo) * 0.9);
+    if (onPage) onPage([...out.values()], !!j.more);
     if (!j.more) break;
   }
   return [...out.values()];
@@ -554,24 +738,36 @@ async function readConfig() {
 let loading = false;
 async function load() {
   if (loading) return;
+  if (jobOn) { toast('일괄 처리가 끝난 뒤 새로고침할 수 있습니다', 'err', 3500); return; }
   loading = true;
   const sc = scope; // 불러오는 동안 전환돼도 이 값으로 끝까지
-  el.loading.hidden = false; el.wrap.hidden = true; el.banner.hidden = true;
+  el.loading.hidden = false; el.loading.classList.remove('slim'); el.wrap.hidden = true; el.banner.hidden = true;
+  barStart();
+  partial = true;
   $('btnRefresh').disabled = true; el.scopeSel.disabled = true;
   try {
     if (!cfgOk) await readConfig(); // 처음에 설정을 못 읽었으면 다시 시도
     if (!configured) throw Object.assign(new Error('IP Rule용 토큰이 설정되지 않았습니다.'), { status: 0 });
-    const list = await fetchAll(sc, sc === 'zone' ? zoneName + ' Rule' : '계정 Rule');
-    all = list; selected.clear(); loadedScope = sc;
-    for (const r of all) { classify(r); r.pair = false; }
-    pairs = new Map(); pairsOk = !(sc === 'account' && zoneEnabled);
+    all = []; selected.clear(); loadedScope = sc; pairs = new Map(); pairsOk = false;
+    const seen = new Set();
+    // 묶음(1000건)이 올 때마다 받은 데까지 바로 보여 준다 — 표 위에 '받는 중' 한 줄
+    const withPairs = sc === 'account' && zoneEnabled;
+    const list = await fetchAll(sc, sc === 'zone' ? zoneName + ' Rule' : '', (rows) => {
+      for (const r of rows) if (!seen.has(r.id)) { seen.add(r.id); classify(r); r.pair = false; }
+      all = rows;
+      el.loading.hidden = true; el.wrap.hidden = false;
+      applyFilter({ keepPage: true });
+    }, withPairs ? [0, 0.5] : [0, 1]);
+    all = list;
+    for (const r of all) if (!seen.has(r.id)) { classify(r); r.pair = false; }
+    pairsOk = !(sc === 'account' && zoneEnabled);
     let pairErr = '';
     if (sc === 'account' && zoneEnabled) {
-      try { setPairs(await fetchAll('zone', zoneName + ' Allow Rule')); }
+      try { setPairs(await fetchAll('zone', zoneName + ' Allow Rule', null, [0.5, 1], 'whitelist')); }
       catch (e) { pairErr = e.status === 403 ? PERM_HELP + '\n(' + e.message + ')' : e.message; }
     }
-    el.fetchedAt.textContent = '조회: ' + new Date().toLocaleString('ko-KR', { hour12: false });
-    applyFilter();
+    { const d = new Date(); el.fetchedAt.classList.remove('console'); el.fetchedAt.textContent = '조회 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); el.fetchedAt.title = '목록을 받은 시각 ' + d.toLocaleString('ko-KR', { hour12: false }); }
+    applyFilter({ keepPage: true }); // 받는 중에 넘긴 쪽은 그대로
     if (pairErr) {
       el.banner.className = 'banner';
       el.banner.textContent = `${zoneName} Allow Rule 목록 조회 실패 — 계정 Rule 삭제·위험차단을 막았습니다 (지우면 ${zoneName} Allow Rule이 고아로 남음). 새로고침한 뒤 작업하세요.\n${pairErr}`;
@@ -579,10 +775,14 @@ async function load() {
     }
   } catch (e) {
     showError('불러오기 실패: ', e);
+    el.fetchedAt.classList.remove('console'); el.fetchedAt.textContent = '불러오기 실패';
     all = []; pairs = new Map(); pairsOk = false; applyFilter();
   } finally {
-    el.loading.hidden = true; el.wrap.hidden = false; loading = false;
-    $('btnRefresh').disabled = false; el.scopeSel.disabled = false;
+    partial = false;
+    barEnd();
+    el.loading.hidden = true; el.loading.classList.remove('slim'); el.wrap.hidden = false; loading = false;
+    applyFilter({ keepPage: true });
+    $('btnRefresh').disabled = jobOn; el.scopeSel.disabled = jobOn;
   }
   if (scope !== sc) load(); // 불러오는 중에 범위를 바꿨으면 바뀐 범위로 다시
 }
@@ -590,11 +790,9 @@ async function load() {
 // ---------- filter / sort / render ----------
 function baseFilter() {
   const terms = el.q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const f = el.field.value, mf = el.modeFilter.value;
   return all.filter((r) => {
-    if (mf && r.mode !== mf) return false;
     if (!terms.length) return true;
-    const hay = (f === 'all' ? r.value + ' ' + r.notes : String(r[f] || '')).toLowerCase();
+    const hay = (r.value + ' ' + r.notes).toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
 }
@@ -605,38 +803,35 @@ function localDate(r) {
   if (isNaN(d)) return '';
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function todayStr() {
+function todayStr(back = 0) {
   const d = new Date();
+  d.setDate(d.getDate() - back);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+// 검색로봇 판정은 IP 마다 한 번만 (대역이 88개라 매번 하면 느림)
+const botOf = (r) => r._bot !== undefined ? r._bot : (r._bot = inBot('naver', r.value) ? 'naver' : inBot('google', r.value) ? 'google' : '');
 function applyFilter(opts = {}) {
-  const base0 = baseFilter();
-  const today = todayStr();
-  const isToday = (r) => localDate(r) === today;
-  // 경로 버튼 건수: 다른 필터(날짜·분류)까지 적용한 상태에서 경로 조건에 맞는 것
-  for (const b of el.cats.querySelectorAll('button.pth')) {
-    const fn = PATH_FILTERS[b.dataset.path];
-    const n = fn ? base0.filter((r) => fn(r) && (!dateFilter || (dateFilter === 'today') === isToday(r)) && (!catFilter || r.cat === catFilter)).length : 0;
+  const base = baseFilter();
+  const today = todayStr(), yday = todayStr(1), week = todayStr(6);
+  // 기간 — 날짜는 'YYYY-MM-DD' 글자라 크기 비교로 범위를 본다. 최근 7일 = 오늘 포함 7일
+  const inDate = (d, v) => v === 'today' ? d === today : v === 'yesterday' ? d === yday : v === 'week' ? (d >= week && d <= today) : d !== today;
+  const sel = { cat: catFilter, date: dateFilter, path: pathFilter, bot: botFilter, mode: modeFilter };
+  const pass = (r, g, v) =>
+    g === 'cat' ? r.cat === v
+    : g === 'date' ? inDate(localDate(r), v)
+    : g === 'path' ? PATH_FILTERS[v](r)
+    : g === 'mode' ? r.mode === v
+    : botOf(r) === v;
+  // skip 묶음만 빼고 나머지 묶음 선택을 모두 만족하는지
+  const others = (r, skip) => Object.entries(sel).every(([g, v]) => g === skip || !v || pass(r, g, v));
+  // 버튼 숫자 = 그 버튼을 눌렀을 때 보이는 건수 (다른 묶음 선택은 그대로 둔 채)
+  for (const b of el.cats.querySelectorAll('button[data-g]')) {
+    const g = b.dataset.g, v = b.dataset.v;
+    const n = base.filter((r) => others(r, g) && (!v || pass(r, g, v))).length;
     b.querySelector('b').textContent = n.toLocaleString();
-    b.classList.toggle('active', b.dataset.path === pathFilter);
+    b.classList.toggle('active', v === sel[g]);
   }
-  const base = PATH_FILTERS[pathFilter] ? base0.filter(PATH_FILTERS[pathFilter]) : base0;
-  // 날짜 버튼 건수는 현재 분류 버튼까지 적용한 상태에서 센다 (버튼 숫자 = 눌렀을 때 보이는 건수)
-  const catBase = catFilter ? base.filter((r) => r.cat === catFilter) : base;
-  const dcounts = { '': catBase.length, today: 0, before: 0 };
-  for (const r of catBase) { if (isToday(r)) dcounts.today++; else dcounts.before++; }
-  for (const b of el.cats.querySelectorAll('button.date')) {
-    b.querySelector('b').textContent = (dcounts[b.dataset.date] || 0).toLocaleString();
-    b.classList.toggle('active', b.dataset.date === dateFilter);
-  }
-  const dated = dateFilter === 'today' ? base.filter(isToday) : dateFilter === 'before' ? base.filter((r) => !isToday(r)) : base;
-  const counts = { '': dated.length, attack: 0, gray: 0, clean: 0 };
-  for (const r of dated) counts[r.cat] = (counts[r.cat] || 0) + 1;
-  for (const b of el.cats.querySelectorAll('button.cat')) {
-    b.querySelector('b').textContent = (counts[b.dataset.cat] || 0).toLocaleString();
-    b.classList.toggle('active', b.dataset.cat === catFilter);
-  }
-  shown = catFilter ? dated.filter((r) => r.cat === catFilter) : dated;
+  shown = base.filter((r) => others(r, null));
   sortShown();
   if (!opts.keepPage) page = 1;
   render();
@@ -661,19 +856,19 @@ function render() {
 
   const opts = Object.entries(MODE_LABEL).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   el.tbody.innerHTML = slice.map((r) => `
-    <tr data-id="${esc(r.id)}" class="${selected.has(r.id) ? 'selected' : ''}">
-      <td><input type="checkbox" class="sel" ${selected.has(r.id) ? 'checked' : ''}></td>
-      <td class="ip" title="${esc(r.value)}"><span class="ipwrap"><span class="ipval">${esc(r.value)}</span>${r.target && r.target !== 'ip' ? `<span class="tag">${esc(r.target)}</span>` : ''}${r.pair ? `<span class="tag pair" title="${esc(zoneName)} Allow Rule 있음 (삭제 시 함께 삭제)">${tagName}</span>` : ''}</span></td>
-      <td class="time" title="created: ${esc(r.created_on)}">${esc(r.time || (r.created_on || '').replace('T', ' ').slice(0, 19))}</td>
+    <tr data-id="${esc(r.id)}" class="${busy.has(r.id) ? 'busy' : selected.has(r.id) ? 'selected' : ''}">
+      <td><input type="checkbox" class="sel" ${busy.has(r.id) ? 'disabled' : selected.has(r.id) ? 'checked' : ''}></td>
+      <td class="ip" title="${esc(r.value)}"><span class="ipwrap"><span class="ipval">${esc(r.value)}</span>${r.target && r.target !== 'ip' ? `<span class="tag">${esc(r.target)}</span>` : ''}${busy.has(r.id) ? `<span class="tag" title="일괄 처리 대기 · 처리 중">${busy.get(r.id) === 'delete' ? '삭제 대기' : '처리 대기'}</span>` : ''}${r.pair ? `<span class="tag pair" title="${esc(zoneName)} Allow Rule 있음 (삭제 시 함께 삭제)">${tagName}</span>` : ''}</span></td>
+      <td class="time" title="created: ${esc(r.created_on)}">${esc(fmtWhen(r.time || (r.created_on || '').replace('T', ' ').slice(0, 19)))}</td>
       <td class="url" title="${esc(urlTitle(r))}"><span class="dot ${esc(r.cat)}"></span>${r.url ? urlHtml(r) : '<span style="color:var(--dim)">' + esc(r.notes || '-') + '</span>'}${r.url ? '<button class="flag" title="이 URL 경로로 규칙 추가">⚑</button>' : ''}</td>
       <td class="ua" title="${esc(r.ua)}">${esc(r.ua)}</td>
-      <td class="act"><select class="mode ${esc(r.mode)}" title="Action 변경 (즉시 적용)">${opts}</select></td>
-      <td><button class="icon danger del" title="삭제">✕</button></td>
+      <td class="act"><select class="mode ${esc(r.mode)}" title="Action 변경 (즉시 적용)" ${busy.has(r.id) ? 'disabled' : ''}>${opts}</select></td>
+      <td><button class="icon danger del" title="삭제" ${busy.has(r.id) ? 'disabled' : ''}>✕</button></td>
     </tr>`).join('');
   [...el.tbody.children].forEach((tr, i) => { tr.querySelector('select.mode').value = slice[i].mode; });
 
   el.empty.hidden = shown.length > 0;
-  el.pager.hidden = pages <= 1;
+  el.pnav.hidden = pages <= 1; // 쪽이 하나면 넘기기만 숨기고 줄 수 선택은 남긴다
   el.pageInfo.textContent = `${page} / ${pages} 페이지`;
   el.prev.disabled = el.first.disabled = page <= 1;
   el.next.disabled = el.last.disabled = page >= pages;
@@ -694,8 +889,9 @@ function updateSelection() {
   el.bulkCnt.textContent = selected.size.toLocaleString();
   el.bulkBar.hidden = selected.size === 0;
   setHdr();
-  el.chkAll.checked = shown.length > 0 && selected.size === shown.length;
-  el.chkAll.indeterminate = selected.size > 0 && selected.size < shown.length;
+  const free = shown.length - shown.filter((r) => busy.has(r.id)).length; // 처리 중인 줄은 고를 수 없으니 빼고 센다
+  el.chkAll.checked = free > 0 && selected.size === free;
+  el.chkAll.indeterminate = selected.size > 0 && selected.size < free;
   for (const tr of el.tbody.children) {
     const on = selected.has(tr.dataset.id);
     tr.classList.toggle('selected', on);
@@ -705,6 +901,14 @@ function updateSelection() {
 
 // ---------- 서버로 보낼 항목 ----------
 const byId = (id) => all.find((r) => r.id === id);
+// 목록을 아직 다 받지 않았으면 — 보기 · 검색 · 필터만 되고, 지우기 · Action 변경 · 위험차단은 막는다
+// (짝인 자산존 Allow Rule 목록을 아직 모르고, 버튼 숫자도 일부만 센 값이라)
+let partial = false;
+function partialBlocked() {
+  if (!partial) return false;
+  toast('목록을 다 받은 뒤에 할 수 있습니다 (받는 중)', 'err', 3500);
+  return true;
+}
 const matesOf = (r) => (loadedScope === 'account' && zoneEnabled ? (pairs.get(r.value) || []).slice(0, 10) : []);
 function itemFor(op, r) {
   const it = { id: r.id, value: r.value };
@@ -762,6 +966,8 @@ async function single(op, r, mode) {
 }
 async function changeMode(id, mode, selectEl) {
   const r = byId(id); if (!r) return;
+  if (partialBlocked()) { selectEl.value = r.mode; return; }
+  if (busy.has(id)) { selectEl.value = r.mode; toast('일괄 처리 대기 · 처리 중인 IP 입니다', 'err', 3500); return; }
   const prev = r.mode;
   selectEl.disabled = true;
   try {
@@ -776,8 +982,13 @@ async function changeMode(id, mode, selectEl) {
 }
 async function deleteOne(id) {
   const r = byId(id); if (!r) return;
+  if (partialBlocked()) return;
+  if (busy.has(id)) { toast('일괄 처리 대기 · 처리 중인 IP 입니다', 'err', 3500); return; }
   if (pairsBlocked('delete')) return;
-  if (!confirm(`${r.value} 규칙을 삭제할까요?\n${r.notes}${pairNote()}`)) return;
+  if (!(await askConfirm({
+    title: 'IP Rule 삭제', lead: `${r.value} 의 Rule 을 삭제합니다.`, ok: '삭제', danger: true,
+    facts: [['추가시간', fmtWhen(r.time || '')], ['URL', r.url || r.notes || '-'], ...(r.pair ? pairFact() : [])],
+  }))) return;
   try {
     const res = await single('delete', r);
     removeLocal([id]);
@@ -797,67 +1008,121 @@ function updateBlockBtn() {
   b.hidden = loadedScope !== 'account' || !zoneEnabled;
   const n = b.hidden ? 0 : shown.filter(needsBlock).length;
   b.querySelector('b').textContent = n.toLocaleString();
-  b.disabled = n === 0;
+  b.disabled = n === 0 || partial;
   b.title = `현재 목록의 ${L('attack')} 중 ${zoneName} Allow Rule이 남아 있는 ${n.toLocaleString()}건: 그 Allow Rule만 삭제 (계정 Rule은 그대로)`;
 }
 function etaLine(totalCalls) {
   const s = rateStatus();
   const avail = Math.max(0, s.budget - s.used);
   const waits = Math.ceil(Math.max(0, totalCalls - avail) / s.budget);
-  return waits > 0 ? `\n\nCloudflare API 한도(5분당 ${s.budget.toLocaleString()}회) 때문에 약 ${waits * 5}분 넘게 걸립니다. 중간에 중지할 수 있습니다.` : '';
+  return waits > 0 ? `Cloudflare API 한도(5분 ${s.budget.toLocaleString()}회) 때문에 ${waits * 5}분 넘게 걸립니다. 그동안 다른 작업을 할 수 있고, 중간에 중지할 수 있습니다.` : '';
 }
+const pairFact = () => (loadedScope === 'account' && zoneEnabled && pairsOk ? [[`${zoneName} Allow Rule`, '있으면 함께 삭제']] : []);
 async function blockAll() {
+  if (partialBlocked()) return;
   const targets = shown.filter(needsBlock);
   if (!targets.length || pairsBlocked('unpair')) return;
   const calls = targets.reduce((n, r) => n + callsOf('unpair', itemFor('unpair', r)), 0);
-  const msg = `현재 목록의 ${L('attack')} ${targets.length.toLocaleString()}건의 ${zoneName} Allow Rule(404 guard: asset zone exemption)을 삭제할까요?\n\n`
-    + `계정 Rule(Interactive Challenge)은 그대로 두고, 이 IP 들은 ${zoneName} 에서도 챌린지를 받게 됩니다.` + etaLine(calls);
-  if (!confirm(msg)) return;
+  if (!(await askConfirm({
+    title: `${L('attack')} IP 차단`, ok: '차단', danger: true,
+    lead: `${L('attack')}으로 분류된 IP 가 ${zoneName} 에서도 챌린지를 받게 합니다.`,
+    facts: [['대상', `${L('attack')} ${targets.length.toLocaleString()}건 (지금 목록 기준)`], ['지우는 것', `${zoneName} Allow Rule`], ['그대로 두는 것', '계정 Rule (Interactive Challenge)']],
+    notes: [etaLine(calls)],
+  }))) return;
   await bulk('unpair', null, { ids: targets.map((r) => r.id), confirmed: true });
 }
 
-// ---------- bulk (호출 40회 이하로 묶어 보내며 진행률 표시, 중간 중지 가능) ----------
-let bulkStop = false, rateTimer = null;
+// ---------- bulk — 화면을 막지 않는 작업 대기열 ----------
+// 일괄 명령은 대기열에 넣고 하나씩 차례로 처리한다 (Cloudflare API 한도를 여러 작업이 나눠 쓰다 엉키지 않게).
+// 처리 대기 · 처리 중인 IP(busy)는 흐리게 표시하고 다시 고르거나 바꾸지 못한다. 같은 IP 에 또 명령하면 그 IP 는 빼고 나머지만 넣는다.
+// 호출 40회 이하로 묶어 보내며 진행률 표시, 중지하면 지금 묶음까지만 하고 남은 작업은 취소.
+const busy = new Map(); // id → op
+let jobQ = [], jobOn = false, bulkStop = false, rateTimer = null;
 function showRate() {
   const s = rateStatus();
   const wait = s.waitMs > 0 ? ` · 한도 도달, ${Math.ceil(s.waitMs / 1000)}초 뒤 계속` : '';
   $('progRate').textContent = `Cloudflare API 요청 ${s.used.toLocaleString()} / ${s.budget.toLocaleString()}회 (최근 5분)${wait}`;
 }
+function showQueue() { $('progQueue').textContent = jobQ.length ? `다음 작업 ${jobQ.length}개 대기` : ''; }
 function showProgress(title, total) {
   $('progTitle').textContent = title;
   $('progFill').style.width = '0%';
   $('progText').textContent = `0 / ${total.toLocaleString()}`;
-  $('progSub').textContent = ''; $('progRate').textContent = '';
-  $('progStop').disabled = false; $('progStop').textContent = '중지';
-  bulkStop = false; working = true;
-  $('progress').hidden = false;
-  clearInterval(rateTimer); showRate(); rateTimer = setInterval(showRate, 1000);
+  $('progSub').textContent = '';
+  showQueue();
 }
-function hideProgress() { clearInterval(rateTimer); rateTimer = null; $('progress').hidden = true; working = false; }
 function updateProgress(done, total, sub) {
   $('progFill').style.width = Math.round((done / total) * 100) + '%';
   $('progText').textContent = `${done.toLocaleString()} / ${total.toLocaleString()}`;
   $('progSub').textContent = sub || '';
 }
-$('progStop').addEventListener('click', () => { bulkStop = true; $('progStop').disabled = true; $('progStop').textContent = '이번 묶음까지 처리하고 중지…'; });
+$('progStop').addEventListener('click', () => {
+  bulkStop = true; $('progStop').disabled = true; $('progStop').textContent = '이번 묶음까지 하고 중지…';
+});
+async function runJobs() {
+  if (jobOn) return;
+  jobOn = true; working = true; bulkStop = false;
+  document.body.classList.add('jobrun');
+  $('btnRefresh').disabled = true; el.scopeSel.disabled = true;
+  $('progStop').disabled = false; $('progStop').textContent = '중지';
+  $('progRate').textContent = ''; $('progress').hidden = false;
+  clearInterval(rateTimer); showRate(); rateTimer = setInterval(showRate, 1000);
+  try {
+    while (jobQ.length) {
+      if (bulkStop) { // 중지 — 남은 작업은 취소하고 대기 표시를 푼다
+        const n = jobQ.length;
+        for (const j of jobQ) for (const id of j.ids) busy.delete(id);
+        jobQ = [];
+        if (n) toast(`대기 중이던 작업 ${n}개를 취소했습니다`, 'err', 5000);
+        break;
+      }
+      await runJob(jobQ.shift());
+    }
+  } finally {
+    clearInterval(rateTimer); rateTimer = null;
+    $('progress').hidden = true; document.body.classList.remove('jobrun');
+    jobOn = false; working = false;
+    $('btnRefresh').disabled = loading; el.scopeSel.disabled = loading;
+    applyFilter({ keepPage: true });
+  }
+}
 
 // op: delete | mode | unpair(자산존 Allow 만 삭제) | block(unpair + Action Block). opts.ids 가 없으면 체크한 항목이 대상,
 // opts.confirmed 면 확인창 생략(호출한 쪽에서 이미 물어봄)
 async function bulk(op, mode, opts = {}) {
-  const ids = opts.ids || [...selected];
-  if (!ids.length || pairsBlocked(op)) return;
-  const n = ids.length.toLocaleString();
-  const rows = ids.map(byId).filter(Boolean);
-  const queue = rows.map((r) => itemFor(op, r));
+  if (partialBlocked()) return;
+  const asked = opts.ids || [...selected];
+  if (!asked.length || pairsBlocked(op)) return;
+  const ids = asked.filter((id) => !busy.has(id) && byId(id));
+  const skipped = asked.length - ids.length;
+  if (!ids.length) { toast('고른 IP 가 모두 이미 처리 대기 · 처리 중입니다', 'err', 4000); return; }
   if (!opts.confirmed) {
-    const label = op === 'delete' ? '삭제' : `Action 을 ${MODE_LABEL[mode]} 로 변경`;
-    const calls = queue.reduce((s, it) => s + callsOf(op, it), 0);
-    if (!confirm(`선택한 ${n}건을 ${label}할까요?${op === 'delete' ? pairNote() : ''}${etaLine(calls)}`)) return;
-  }
+    const calls = ids.reduce((s, id) => s + callsOf(op, itemFor(op, byId(id))), 0);
+    const del = op === 'delete';
+    if (!(await askConfirm({
+      title: del ? 'IP Rule 삭제' : 'Action 변경', ok: del ? '삭제' : '변경', danger: del,
+      lead: del ? `선택한 ${ids.length.toLocaleString()}건의 Rule 을 삭제합니다.` : `선택한 ${ids.length.toLocaleString()}건의 Action 을 ${MODE_LABEL[mode]} 로 바꿉니다.`,
+      facts: [['대상', `${ids.length.toLocaleString()}건`], ...(skipped ? [['제외', `${skipped.toLocaleString()}건 (이미 처리 중)`]] : []), ...(del ? pairFact() : [])],
+      notes: [etaLine(calls)],
+    }))) return;
+  } else if (skipped) toast(`${skipped.toLocaleString()}건은 이미 처리 대기 · 처리 중이라 뺐습니다`, '', 4000);
+  for (const id of ids) { busy.set(id, op); selected.delete(id); }
+  jobQ.push({ op, mode, opts, ids });
+  applyFilter({ keepPage: true });
+  if (jobOn) { showQueue(); toast(`${ids.length.toLocaleString()}건을 대기열에 넣었습니다 (앞 작업이 끝나면 시작)`, 'ok', 3500); }
+  else runJobs();
+}
+async function runJob({ op, mode, opts, ids }) {
+  const rows = ids.map(byId).filter(Boolean);
+  for (const id of ids) if (!byId(id)) busy.delete(id); // 그 사이 목록에서 빠진 것
+  if (!rows.length) return;
+  const n = rows.length.toLocaleString();
+  const queue = rows.map((r) => itemFor(op, r));
+  let stopped = false;
   const title = { delete: `${n}건 삭제 중…`, mode: `${n}건 Action 변경 중…`, unpair: `${n}건 ${zoneName} Allow Rule 삭제 중…`, block: `${n}건 차단 중…` }[op];
   showProgress(title, queue.length);
   const okIds = [], goneIds = [], fails = [], pairErrs = [];
-  let paired = 0, changed = 0, done = 0, stopped = false, rateRetries = 0, logError = '';
+  let paired = 0, changed = 0, done = 0, rateRetries = 0, logError = '';
   const subLine = () => {
     const sub = [];
     if (op === 'block') sub.push(`Block 변경 ${changed.toLocaleString()}건`);
@@ -918,16 +1183,18 @@ async function bulk(op, mode, opts = {}) {
         if (rateRetries >= 5) { for (const it of retry) { done++; fails.push({ id: it.id, error: 'Cloudflare API 한도 — 다시 시도하세요' }); } }
         else queue.unshift(...retry);
       }
+      for (const it of chunk) if (!retry.includes(it)) busy.delete(it.id);
+      if (op === 'delete') { const gone = okIds.filter((id) => byId(id)); if (gone.length) removeLocal(gone); }
+      applyFilter({ keepPage: true });
       updateProgress(done, rows.length, subLine());
     }
   } catch (e) {
     fails.push({ id: '', error: e.status === 403 ? PERM_HELP : e.message });
   } finally {
-    hideProgress();
+    for (const r of rows) busy.delete(r.id); // 중지 · 오류로 남은 것도 다시 고를 수 있게
   }
   if (op === 'delete') removeLocal(okIds);
   if (goneIds.length) removeLocal(goneIds);
-  if (!opts.ids) for (const id of okIds) selected.delete(id); // 실패했거나 중지로 남은 것은 선택 유지 → 바로 다시 시도 가능 (위험차단은 체크 상태를 건드리지 않음)
   applyFilter({ keepPage: true });
   let head;
   if (op === 'unpair') {
@@ -942,7 +1209,7 @@ async function bulk(op, mode, opts = {}) {
     head = `${okIds.length.toLocaleString()}건 ${op === 'delete' ? '삭제' : '변경'}${stopped ? ' 후 중지됨' : ' 완료'}${extra}`;
   }
   if (logError) head += '\n' + logError + ' (Cloudflare 에는 적용됨)';
-  const keep = opts.ids ? '버튼을 다시 누르면 재시도' : '선택 유지됨';
+  const keep = '다시 고르거나 버튼을 다시 누르면 재시도';
   if (fails.length) toast(`${head}\n실패 ${fails.length}건 (${keep}): ${fails.slice(0, 3).map((f) => f.error).join('\n')}`, 'err', 10000);
   else if (pairErrs.length) toast(head, 'err', 8000);
   else toast(head, 'ok');
@@ -1043,27 +1310,26 @@ function updateAddCount() {
 let deb;
 el.q.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(applyFilter, 150); });
 el.q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { el.q.value = ''; applyFilter(); } });
-el.field.addEventListener('change', applyFilter);
-el.modeFilter.addEventListener('change', applyFilter);
 el.pageSize.addEventListener('change', () => { page = 1; render(); });
 el.prev.addEventListener('click', () => { page--; render(); window.scrollTo(0, 0); });
 el.next.addEventListener('click', () => { page++; render(); window.scrollTo(0, 0); });
 el.first.addEventListener('click', () => { page = 1; render(); window.scrollTo(0, 0); });
 el.last.addEventListener('click', () => { page = pages; render(); window.scrollTo(0, 0); });
 $('btnRefresh').addEventListener('click', () => load());
-el.chkAll.addEventListener('change', () => { selected = el.chkAll.checked ? new Set(shown.map((r) => r.id)) : new Set(); updateSelection(); });
+el.chkAll.addEventListener('change', () => { selected = el.chkAll.checked ? new Set(shown.filter((r) => !busy.has(r.id)).map((r) => r.id)) : new Set(); updateSelection(); });
 $('btnClearSel').addEventListener('click', () => { selected.clear(); updateSelection(); });
 $('btnBulkDelete').addEventListener('click', () => bulk('delete'));
 $('btnBulkMode').addEventListener('click', () => bulk('mode', el.bulkMode.value));
 $('btnBlockAll').addEventListener('click', blockAll);
 el.cats.addEventListener('click', (e) => {
-  const c = e.target.closest('button.cat');
-  const d = e.target.closest('button.date');
-  const p = e.target.closest('button.pth');
-  if (c) catFilter = c.dataset.cat === catFilter ? '' : c.dataset.cat;
-  else if (d) dateFilter = d.dataset.date === dateFilter ? '' : d.dataset.date;
-  else if (p) pathFilter = p.dataset.path === pathFilter ? '' : p.dataset.path;
-  else return;
+  const b = e.target.closest('button[data-g]');
+  if (!b) return;
+  const g = b.dataset.g, v = b.dataset.v;
+  if (g === 'cat') catFilter = v;
+  else if (g === 'date') dateFilter = v;
+  else if (g === 'path') pathFilter = v;
+  else if (g === 'mode') modeFilter = v;
+  else botFilter = v;
   applyFilter();
 });
 document.querySelectorAll('th.sortable').forEach((th) => th.addEventListener('click', () => {
@@ -1074,7 +1340,7 @@ document.querySelectorAll('th.sortable').forEach((th) => th.addEventListener('cl
 el.tbody.addEventListener('change', (e) => {
   const tr = e.target.closest('tr'); if (!tr) return;
   const id = tr.dataset.id;
-  if (e.target.classList.contains('sel')) { e.target.checked ? selected.add(id) : selected.delete(id); updateSelection(); }
+  if (e.target.classList.contains('sel')) { if (busy.has(id)) return; e.target.checked ? selected.add(id) : selected.delete(id); updateSelection(); }
   else if (e.target.classList.contains('mode')) changeMode(id, e.target.value, e.target);
 });
 el.tbody.addEventListener('click', (e) => {
@@ -1087,7 +1353,7 @@ el.tbody.addEventListener('click', (e) => {
     openRules({ cat: 'attack', field: 'url', type: 'text', pattern: po.split('?')[0].split('#')[0], note: '' });
   }
 });
-el.scopeSel.addEventListener('change', () => { scope = el.scopeSel.value; catFilter = ''; dateFilter = ''; pathFilter = ''; load(); });
+el.scopeSel.addEventListener('change', () => { scope = el.scopeSel.value; catFilter = ''; dateFilter = ''; pathFilter = ''; botFilter = ''; modeFilter = ''; load(); });
 
 // 규칙 창
 $('btnRules').addEventListener('click', () => openRules(null));
@@ -1118,7 +1384,7 @@ el.ruleBody.addEventListener('click', async (e) => {
   const b = e.target.closest('button.rdel'); if (!b) return;
   const rid = b.closest('tr').dataset.rid;
   const rule = FCFG.rules.find((r) => r.id === rid); if (!rule) return;
-  if (!confirm(`규칙을 삭제할까요?\n${rule.pattern}`)) return;
+  if (!(await askConfirm({ title: '분류 규칙 삭제', lead: '이 규칙을 삭제합니다.', facts: [['규칙', rule.pattern], ...(rule.note ? [['메모', rule.note]] : [])], ok: '삭제', danger: true }))) return;
   await saveFilters({ labels: FCFG.labels, rules: FCFG.rules.filter((r) => r.id !== rid) }, '규칙 삭제됨');
 });
 $('btnLabels').addEventListener('click', async () => {
@@ -1127,7 +1393,7 @@ $('btnLabels').addEventListener('click', async () => {
   await saveFilters({ labels, rules: FCFG.rules }, '분류 이름 저장됨');
 });
 $('btnRulesReset').addEventListener('click', async () => {
-  if (!confirm('규칙을 기본값으로 되돌릴까요? 직접 추가/수정한 규칙은 사라집니다.')) return;
+  if (!(await askConfirm({ title: '분류 규칙 초기화', lead: '분류 규칙을 기본값으로 되돌립니다.', notes: ['직접 추가하거나 고친 규칙은 사라집니다.'], ok: '되돌리기', danger: true }))) return;
   try { compileFilters(await api('POST', '/api/ip/filters/reset', {})); reclassifyAll(); applyFilter(); renderRules(); toast('기본값으로 복원됨', 'ok'); }
   catch (e) { toast('복원 실패: ' + e.message, 'err', 8000); }
 });

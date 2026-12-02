@@ -2,48 +2,63 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>설정 · Cloudflare Admin Toolkit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
 <link rel="stylesheet" href="/shell.css">
 <style>
-  .swrap { max-width: 900px; margin: 0 auto; padding: 20px; }
-  .ssec { margin-top: 22px; }
-  .ssec:first-child { margin-top: 4px; }
-  .ssec h2 { font-size: 15px; font-weight: 650; margin: 0 0 2px; }
-  .ssec .shp { color: var(--dim); font-size: 12.5px; margin-bottom: 8px; }
-  .scard { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
-  .srow { display: flex; gap: 20px; padding: 16px 18px; border-bottom: 1px solid var(--line-soft); align-items: flex-start; }
-  .srow:last-child { border-bottom: none; }
-  .srow.dirty { background: var(--cf-blue-bg); }
-  .sl { flex: 0 0 280px; }
-  .sl .nm { font-weight: 600; font-size: 13.5px; }
-  .sl .nm .mark { margin-left: 6px; font-size: 11px; font-weight: 500; padding: 1px 6px; background: var(--cf-orange-bg); color: var(--cf-orange-dk); }
-  .sl .hp { color: var(--dim); font-size: 12.5px; margin-top: 4px; line-height: 1.5; }
-  .sc { flex: 1; min-width: 0; }
-  .sc input[type=text] { width: 260px; max-width: 100%; }
-  .sc .unit { margin-left: 6px; color: var(--dim); font-size: 13px; }
-  .sc .def { margin-top: 6px; font-size: 12px; color: var(--dimmer); }
-  .sc .def b { color: var(--dim); font-weight: 500; }
-  .sc .def button { margin-left: 8px; }
-  .sc .err { color: var(--red); font-size: 12.5px; margin-top: 6px; }
-  .gseg { display: flex; flex-wrap: wrap; gap: 6px; }
-  .gseg button.on { background: var(--cf-orange); border-color: var(--cf-orange); color: #fff; font-weight: 600; }
-  .sfoot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 14px; }
-  .sfoot .msg { margin-right: auto; font-size: 13px; color: var(--dim); }
+  /* Cloudflare 폼 모양 — 머리(제목 · 설명 · 아래 선) → 묶음마다 둥근 상자(안쪽 위에 제목 · 설명) → 항목: 이름 / 입력칸 / 설명 (2026-11-27) */
+  .shead { margin: -16px -20px 20px; padding: 16px 20px 18px; border-bottom: 1px solid var(--line); }
+  .shead .ttl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .shead h1 { margin: 0; }
+  .shead .sdesc { color: var(--dim); font-size: 14px; margin: 6px 0 0; max-width: 760px; line-height: 1.55; }
+  .sbody { max-width: 900px; }
+  .scard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px 24px 24px; margin-bottom: 16px; }
+  .scard h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .scard .shp { color: var(--dim); font-size: 13.5px; margin: 4px 0 0; line-height: 1.5; }
+  .fld { margin-top: 22px; }
+  .fld .nm { font-weight: 600; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fld .nm .mark { font-size: 12px; font-weight: 500; padding: 1px 7px; border-radius: 4px; background: var(--cf-orange-bg); color: var(--cf-orange-dk); }
+  .fld .nm .mark.edit { background: var(--cf-blue-bg); color: var(--cf-blue); }
+  .fld .inrow { display: flex; align-items: center; gap: 8px; }
+  .fld input[type=text] { width: 100%; height: 40px; }
+  .fld input.int { width: 160px; flex: none; }
+  .fld select { width: 320px; max-width: 100%; height: 40px; }
+  .fld.dirty input[type=text], .fld.dirty select { border-color: var(--cf-blue); }
+  .fld .unit { color: var(--dim); font-size: 14px; white-space: nowrap; }
+  .fld .hp { color: var(--dim); font-size: 13px; margin-top: 8px; line-height: 1.5; }
+  .fld .def { margin-top: 4px; font-size: 13px; color: var(--dimmer); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fld .def b { color: var(--dim); font-weight: 500; }
+  .sfoot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 4px; padding-bottom: 8px; flex-wrap: wrap; }
+  .sfoot .msg { margin-right: auto; font-size: 14px; color: var(--dim); }
   .sfoot .msg.ok { color: var(--green); }
   .sfoot .msg.bad { color: var(--red); }
-  @media (max-width: 800px) { .srow { flex-direction: column; gap: 10px; } .sl { flex: none; } }
+  .sfoot button { flex: none; white-space: nowrap; }
+  /* 처음 열 때 — 빈 칸 대신 같은 모양의 회색 뼈대 */
+  .skel .sk { display: block; border-radius: 4px; background: var(--line-soft); animation: skel 1.4s ease-in-out infinite; }
+  .skel .sk.h { width: 160px; height: 16px; }
+  .skel .sk.p { width: 60%; height: 13px; margin-top: 8px; }
+  .skel .sk.l { width: 120px; height: 14px; margin-top: 24px; }
+  .skel .sk.i { width: 100%; height: 40px; border-radius: 8px; margin-top: 8px; }
+  @keyframes skel { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .skel .sk { animation: none; } }
+  @media (max-width: 800px) {
+    .wrap { padding: 14px 10px; }
+    .shead { margin: -14px -10px 16px; padding: 14px 10px 16px; }
+    .scard { padding: 18px 16px 20px; }
+    .fld select { width: 100%; }
+  }
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <span class="logo">
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#f6821f" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
     </svg>
     Cloudflare Admin Toolkit
   </span>
@@ -55,22 +70,29 @@
 <div class="app">
 <nav id="side" class="side"></nav>
 <main class="main">
-<div class="swrap">
-  <h1>설정 <span class="chip" id="ver" hidden></span></h1>
-  <div class="sub">화면에서 바꾼 값만 저장되고, 나머지는 기본값(wrangler.jsonc)을 씁니다. 토큰·비밀번호 같은 비밀값은 여기서 바꾸지 않습니다. 처음 설치하는 방법은 <a class="link" href="/help.html">도움말</a>.</div>
+<div class="wrap">
+  <div class="shead">
+    <div class="ttl"><h1>설정</h1><span class="chip" id="ver" hidden></span></div>
+    <p class="sdesc">화면에서 바꾼 값만 저장되고, 나머지는 기본값(wrangler.jsonc)을 씁니다. 토큰 · 비밀번호 같은 비밀값은 여기서 바꾸지 않습니다. 처음 설치하는 방법은 <a class="link" href="/help.html">도움말</a>.</p>
+  </div>
+  <div class="sbody">
   <div id="notice" class="notice hide"></div>
-  <div id="rows"><div class="scard"><div class="empty">불러오는 중…</div></div></div>
+  <div id="rows">
+    <div class="scard skel" aria-hidden="true"><i class="sk h"></i><i class="sk p"></i><i class="sk l"></i><i class="sk i"></i><i class="sk p"></i><i class="sk l"></i><i class="sk i"></i><i class="sk p"></i></div>
+    <div class="scard skel" aria-hidden="true"><i class="sk h"></i><i class="sk p"></i><i class="sk l"></i><i class="sk i"></i><i class="sk p"></i><i class="sk l"></i><i class="sk i"></i><i class="sk p"></i></div>
+  </div>
   <div class="sfoot">
     <span class="msg" id="msg"></span>
-    <button class="ghost" id="btnUndo" disabled>되돌리기</button>
-    <button class="primary" id="btnSave" disabled>저장</button>
+    <button class="ghost" id="btnUndo" data-ico="undo" disabled>되돌리기</button>
+    <button class="primary" id="btnSave" data-ico="check" disabled>저장</button>
+  </div>
   </div>
 </div>
 </main>
 </div>
 
 <script type="module">
-import { $, el, setBusyCheck } from '/shell.js';
+import { $, el, setBusyCheck, askConfirm } from '/shell.js';
 
 let S = null;          // 서버 상태 { fields, defaults, saved, values, canEdit, groups }
 let edits = {};        // key → 새 값(문자열) 또는 null(기본값으로)
@@ -114,41 +136,38 @@ function render() {
   const cards = {};
   for (const sec of S.sections) {
     if (!S.fields.some((f) => f.section === sec.key)) continue;
-    const wrap = el('div', 'ssec');
-    wrap.append(el('h2', null, sec.label), el('div', 'shp', sec.help));
-    const card = el('div', 'scard');
-    wrap.append(card);
-    root.append(wrap);
+    const card = el('section', 'scard');
+    card.append(el('h2', null, sec.label), el('p', 'shp', sec.help));
+    root.append(card);
     cards[sec.key] = card;
   }
   for (const f of S.fields) {
     const box = cards[f.section] || root;
-    const row = el('div', 'srow' + (isDirty(f.key) ? ' dirty' : ''));
-    const l = el('div', 'sl');
-    const nm = el('div', 'nm');
+    const row = el('div', 'fld' + (isDirty(f.key) ? ' dirty' : ''));
+    const nm = el('label', 'nm');
     fillName(nm, f);
-    l.append(nm, el('div', 'hp', f.help));
-    const c = el('div', 'sc');
+    const c = el('div', 'inrow');
     const val = pending(f.key);
     const def = el('div', 'def');
 
     if (f.type === 'group') {
-      const seg = el('div', 'gseg');
+      // Cloudflare 의 Choose action 처럼 고르는 칸
       const names = S.groups.slice().sort((a, b) => a.localeCompare(b, 'ko'));
       if (val && !names.includes(val)) names.unshift(val);
-      for (const g of names) {
-        const b = el('button', g === val ? 'on' : '', g);
-        b.disabled = !S.canEdit || saving;
-        b.onclick = () => { edits[f.key] = g; render(); };
-        seg.append(b);
+      if (!names.length) c.append(el('span', 'unit', '그룹이 없습니다 (DNS · SSL/TLS 에서 만들 수 있음)'));
+      else {
+        const sel = el('select');
+        if (!val) sel.append(new Option('(없음 — 첫 그룹)', '', true, true));
+        for (const g of names) sel.append(new Option(g, g, false, g === val));
+        sel.disabled = !S.canEdit || saving;
+        sel.onchange = () => { edits[f.key] = sel.value; render(); };
+        c.append(sel);
       }
-      if (!names.length) seg.append(el('span', 'unit', '그룹이 없습니다 (DNS · SSL/TLS 에서 만들 수 있음)'));
-      c.append(seg);
     } else {
       const inp = el('input');
       inp.type = 'text';
       inp.value = val == null ? '' : String(val);
-      if (f.type === 'int') { inp.inputMode = 'numeric'; inp.style.width = '120px'; }
+      if (f.type === 'int') { inp.inputMode = 'numeric'; inp.classList.add('int'); }
       inp.disabled = !S.canEdit || saving;
       inp.oninput = () => {
         edits[f.key] = inp.value;
@@ -160,9 +179,8 @@ function render() {
       if (f.unit) c.append(el('span', 'unit', f.unit + (f.type === 'int' ? ' (' + f.min + '~' + f.max + ')' : '')));
     }
 
-    c.append(def);
     fillDef(def, f);
-    row.append(l, c);
+    row.append(nm, c, el('div', 'hp', f.help), def);
     box.append(row);
   }
   updateButtons();
@@ -172,6 +190,7 @@ function render() {
 function fillName(nm, f) {
   nm.textContent = f.label;
   if (S.saved[f.key] !== undefined && edits[f.key] !== null) nm.append(el('span', 'mark', '바꾼 값'));
+  if (isDirty(f.key)) nm.append(el('span', 'mark edit', '저장 안 됨'));
 }
 // 기본값 줄 — '기본값으로' 는 저장된 바꾼 값이 있거나 입력칸을 고쳤을 때
 function fillDef(def, f) {
@@ -206,7 +225,7 @@ async function load() {
     render();
   } catch (e) {
     $('#rows').innerHTML = '';
-    $('#rows').append(el('div', 'empty', '불러오기 실패: ' + e.message));
+    const n = $('#notice'); n.className = 'notice'; n.textContent = '불러오기 실패: ' + e.message;
   }
 }
 
@@ -217,7 +236,7 @@ $('#btnSave').onclick = async () => {
   const byKey = Object.fromEntries(S.fields.map((f) => [f.key, f]));
   const secName = (f) => (S.sections.find((s) => s.key === f.section) || {}).label;
   const lines = keys.map((k) => secName(byKey[k]) + ' › ' + byKey[k].label + ': ' + show(S.values[k]) + ' → ' + show(pending(k)) + (edits[k] === null ? ' (기본값으로)' : ''));
-  if (!confirm('설정을 바꿉니다.\n\n' + lines.join('\n') + '\n\n진행할까요?')) return;
+  if (!(await askConfirm({ title: '설정 저장', lead: '설정 ' + keys.length + '개를 바꿉니다.', code: lines.join('\n'), notes: ['다른 화면은 새로고침하면 적용됩니다'], ok: '저장' }))) return;
   const changes = {};
   for (const k of keys) changes[k] = edits[k] === null ? null : String(edits[k]).trim();
   saving = true; render(); setMsg('저장 중…');
