@@ -326,7 +326,7 @@ body.side-collapsed .side .grp .sub, body.side-collapsed .side a.gp .chev { disp
 .side-by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding: 8px 14px 4px; font-size: 12.5px; color: var(--dim); }
 .side .side-by a { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 0; font-size: inherit; font-weight: inherit; line-height: inherit; color: var(--text); background: none; }
 .side .side-by a:hover { color: var(--yellow); background: none; }
-.side .side-by a.me { color: var(--dim); }
+.side .side-by a.me { color: var(--yellow); }
 .side .side-by a.me:hover { color: var(--text); }
 .side .side-by svg { color: inherit; fill: currentColor; }
 .side-by .by-who { white-space: nowrap; }

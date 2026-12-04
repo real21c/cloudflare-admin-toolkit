@@ -116,7 +116,7 @@ export function loginPage(message, otpOn) {
   .err{background:var(--redbg);color:var(--red);padding:9px 11px;margin-bottom:14px;font-size:14px}
   .by{display:flex;align-items:center;gap:5px;margin-top:14px;font-size:13px;color:var(--dim)}
   .by a{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none}
-  .by a:hover{color:var(--yellow)} .by a.me{color:var(--dim)} .by a.me:hover{color:var(--text)} .by svg{fill:currentColor}
+  .by a:hover{color:var(--yellow)} .by a.me{color:var(--yellow)} .by a.me:hover{color:var(--text)} .by svg{fill:currentColor}
 </style></head><body>
 <form method="POST" action="/login">
   <div class="logo">
