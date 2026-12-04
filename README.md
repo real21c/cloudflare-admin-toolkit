@@ -11,6 +11,9 @@ English | [한국어](README.ko.md)
 - No more clicking through the dashboard zone by zone
 - Runs on your own Cloudflare Workers (free plan works)
 - No external server, zero dependencies
+- Developer: **Dongmin Kim** ([@real21c](https://github.com/real21c))
+- A personal project, developed and published since 2026-09-25
+- License: MIT
 
 > **Note:** the UI and the in-app help are in Korean. Timestamps are shown in KST.
 
