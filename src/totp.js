@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 구글 OTP (TOTP, RFC 6238) — 외부 라이브러리 없이 WebCrypto 로 계산한다
 //
 //   비밀키 20바이트(base32) · HMAC-SHA1 · 30초 · 6자리 — 구글 OTP 앱 기본값

@@ -1,3 +1,6 @@
+/* Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+   MIT + Commons Clause 라이선스 (판매 금지)
+   Copyright (c) 2026 Dongmin Kim */
 /* 공통 화면 — 모든 메뉴 페이지가 같이 쓴다 (index.html · ip.html · …)
    팔레트 · 기본 요소 · 위쪽 바 · 왼쪽 메뉴 · 작은 입력 창(#mini) · OTP 관리 창(#otpDlg)
    페이지 고유 스타일은 각 페이지의 <style> 에 둔다.

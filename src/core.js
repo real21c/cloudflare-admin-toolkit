@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // Cloudflare API 공용 로직
 // 로컬 Node(server.mjs)와 나중의 Workers 양쪽에서 그대로 쓴다.
 // 여기에는 fetch 외의 런타임 의존성을 넣지 않는다.

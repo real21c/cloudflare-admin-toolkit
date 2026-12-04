@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // IP Rule 관리 — Cloudflare IP Access Rules
 //
 // 404 가드가 IP 하나당 두 개를 쌍으로 만든다.

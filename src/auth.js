@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 비밀번호 인증 (Workers 용)
 //
 // 비밀번호 = <접두어> + '!' + 오늘 날짜(일, 2자리, KST)

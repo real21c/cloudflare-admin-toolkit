@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // D1 저장소 (Workers 용) — 테이블 세 개
 //
 //   app_data    키 → 값. 설정 · 그룹 · 조건식 · OTP · 로그인 기록. KV 처럼 만료 시각을 둘 수 있다

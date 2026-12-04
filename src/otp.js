@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 구글 OTP — 사람별 등록 · 사용중지 (저장소: D1 의 app_data 를 키 · 값으로)
 //
 //   otp:devices     [{ id, name, secret, since, enabled, owner, gen }]   목록. 관리자만 바꾼다

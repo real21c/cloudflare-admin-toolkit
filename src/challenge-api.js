@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // Challenge 메뉴 — 대상 존(설정 › Challenge check)의 WAF 사용자 정의 규칙 'Challenge check' 하나만 다룬다.
 // 화면이 만든 조건식을 그 규칙에 넣는다(있으면 그 자리에서 교체, 없으면 맨 뒤에 추가). 다른 규칙은 순서까지 그대로.
 // 동작은 Managed Challenge 고정 — 잘못 바꾸면 그 존의 사이트가 막힐 수 있어서.

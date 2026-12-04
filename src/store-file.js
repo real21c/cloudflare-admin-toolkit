@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 파일 기반 저장소 (로컬 실행용)
 //
 // Workers 는 같은 모양의 D1 버전(store-kv.js + store-d1.js)을 쓴다.

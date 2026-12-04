@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // Cloudflare Workers 엔트리
 //
 //   - 정적 파일은 Workers Assets(env.ASSETS)로 서빙

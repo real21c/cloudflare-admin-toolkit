@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // cloudflare-admin-toolkit — 로컬 실행 서버
 //
 //   node server.mjs        →  http://127.0.0.1:8790

@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // cloudflare-admin-toolkit — 명령 하나로 설치 · 업데이트
 //
 //   node setup.mjs --init       setup.env 만들기 (빈 칸 샘플 = public/setup.example.env)
@@ -45,7 +48,7 @@ function done() { throw new Stop(''); }
 
 try {
 if (has('--help') || has('-h')) {
-  say(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  say(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(3, 14).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   done();
 }
 if (typeof fetch !== 'function') fail('Node.js 18 이상이 필요합니다.');

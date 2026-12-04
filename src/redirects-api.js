@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // Bulk Redirects — 계정의 리다이렉트 목록(Bulk Redirect List)을 도착 도메인별 트리로 보고 고친다
 //
 // 목록 항목 = 출발(source_url) → 도착(target_url) + 상태 코드 + 옵션 4개 + 메모

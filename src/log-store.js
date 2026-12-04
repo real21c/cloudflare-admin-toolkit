@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 로컬 실행(파일 저장소)용 캐시 · 변경 이력 (Workers 는 store-d1.js 의 createD1Data)
 //
 // 변경 이력 저장 — 달마다 1,000건씩 조각으로 나눠 담는다 (log:YYYY-MM:NNN)

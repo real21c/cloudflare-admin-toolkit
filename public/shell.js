@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 공통 화면 — 모든 메뉴 페이지가 불러 쓴다 (index.html · ip.html · …)
 //
 //   왼쪽 메뉴 · 위쪽 바의 2단계 인증 / 로그아웃 · 작은 입력 창(#mini) · OTP 관리 창(#otpDlg)

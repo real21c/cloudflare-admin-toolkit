@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 설정 메뉴 — 화면에서 바꾸는 값
 //
 // 저장소 'settings' 에는 화면에서 바꾼 값만 둔다. 없는 항목은 기본값

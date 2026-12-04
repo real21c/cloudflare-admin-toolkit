@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // 키 · 값 저장소 위의 store (Workers 용) — kv 는 store-d1.js 의 createD1Kv (D1 app_data 테이블)
 //
 // store-file.js 와 같은 인터페이스를 제공한다: get / put / update / keys

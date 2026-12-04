@@ -1,3 +1,6 @@
+// Cloudflare 관리자 툴킷 (cloudflare-admin-toolkit)
+// MIT + Commons Clause 라이선스 (판매 금지)
+// Copyright (c) 2026 Dongmin Kim
 // Custom Hostnames — 유료 플랜 존(SaaS 존)에 다른 도메인을 Custom Hostname 으로 붙인다
 //
 // 도메인 하나 진행 (step — 여러 번 불러도 결과가 같다):
