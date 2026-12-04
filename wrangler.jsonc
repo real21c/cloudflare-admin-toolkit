@@ -46,7 +46,15 @@
     // IP Rules 화면이 5분 동안 쓸 Cloudflare API 호출 상한 (한도 1,200회를 대시보드 등과 나눠 씀)
     "IP_RATE_BUDGET": "900",
     // Security › Challenge check — 규칙을 넣을 존. 쓰지 않으면 비워 둔다
-    "CHALLENGE_ZONE": ""
+    "CHALLENGE_ZONE": "",
+    // Custom Hostnames — 쓰지 않으면 넷 다 비워 둔다. 서버 목록은 설정 화면에서 넣는 게 편하다
+    //   SAAS_ZONE: 다른 도메인을 붙일 유료 플랜 존 · SAAS_TARGET: 도메인 레코드가 가리킬 CNAME 대상(SaaS 존 안의 프록시 켠 레코드)
+    //   SAAS_SERVERS: 서버 목록 JSON, 예) [{"id":"main","name":"main","origin":"origin.example.com","fallback":true,"blocked":false}]
+    //   HOST_PINS: 목록 맨 위에 고정할 도메인 (쉼표로 구분)
+    "SAAS_ZONE": "",
+    "SAAS_TARGET": "",
+    "SAAS_SERVERS": "",
+    "HOST_PINS": ""
     // 정적파일 캐시 규칙 이름 — 보통 적지 않음. 다른 이름으로 규칙을 이미 걸어 둔 경우만
     // "CACHE_RULE_NAME": ""
   }

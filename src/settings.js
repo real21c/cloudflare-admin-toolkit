@@ -10,6 +10,7 @@
 export const SECTIONS = [
   { key: 'domain', label: 'DNS · SSL/TLS', help: 'DNS · SSL/TLS 메뉴(프록시 · SSL · 캐시)에서 쓰는 값' },
   { key: 'challenge', label: 'Challenge check', help: 'Security › Challenge check 메뉴에서 쓰는 값' },
+  { key: 'hostnames', label: 'Custom Hostnames', help: 'Custom Hostnames 메뉴에서 쓰는 값' },
   { key: 'ip', label: 'IP Rules', help: 'IP Rules 메뉴(404 가드 Rule 관리)에서 쓰는 값' },
   { key: 'common', label: '로그인 · 보안', help: '로그인과 2단계 인증(구글 OTP)에 쓰는 값' },
 ];
@@ -21,6 +22,14 @@ export const FIELDS = [
     help: 'DNS · SSL/TLS 를 열면 처음 보이는 그룹' },
   { key: 'challengeZone', section: 'challenge', label: '대상 존', type: 'domain',
     help: 'Challenge check 규칙(WAF 사용자 정의 규칙)을 넣을 존. 비우면 Challenge check 메뉴를 쓰지 않음' },
+  { key: 'saasZone', section: 'hostnames', label: 'SaaS 존', type: 'domain',
+    help: '다른 도메인을 Custom Hostname 으로 붙일 유료 플랜 존. 100개까지 무료, 넘으면 1개당 월 $0.10' },
+  { key: 'saasTarget', section: 'hostnames', label: 'CNAME 대상', type: 'domain',
+    help: '도메인의 @ · www · m 레코드가 가리킬 이름 (SaaS 존 안의 프록시 켠 레코드)' },
+  { key: 'saasServers', section: 'hostnames', label: '서버', type: 'servers', max: 10,
+    help: '연결 버튼으로 고르는 서버. 주소 = SaaS 존 안의 프록시 켠 레코드. 기본 서버는 SaaS 존의 Fallback origin 과 같은 주소(Custom origin 없이 연결). 막은 서버는 버튼만 보이고 연결 · 서버 변경이 안 됨' },
+  { key: 'hostPins', section: 'hostnames', label: '상단 고정 도메인', type: 'domains', max: 20,
+    help: 'Custom Hostnames 목록 맨 위에 고정할 도메인. 여러 개는 쉼표로 구분 (어느 탭 · 필터에서도 맨 위)' },
   { key: 'otpIssuer', section: 'common', label: 'OTP 앱 이름', type: 'text', max: 30,
     help: '구글 OTP 앱에 보이는 이름. 새로 등록하는 OTP 부터 적용 (이미 등록한 것은 앱에서 이름 수정)' },
   { key: 'ipPairZoneName', section: 'ip', label: '자산존', type: 'domain',
@@ -85,6 +94,14 @@ export function validateField(key, raw) {
     }
     throw new Error(f.label + ': IP 주소 형식이 아닙니다 (예: 203.0.113.10)');
   }
+  if (f.type === 'servers') return JSON.stringify(validateServers(s, f));
+  if (f.type === 'domains') {
+    const list = [...new Set(s.toLowerCase().split(/[\s,]+/).map((d) => d.replace(/\.$/, '')).filter(Boolean))];
+    if (list.length > f.max) throw new Error(f.label + ': ' + f.max + '개까지');
+    const bad = list.find((d) => !DOMAIN.test(d));
+    if (bad) throw new Error(f.label + ': 도메인 형식이 아닙니다 — ' + bad);
+    return list.join(', ');
+  }
   if (f.type === 'domain') {
     const d = s.toLowerCase().replace(/\.$/, '');
     if (!DOMAIN.test(d)) throw new Error(f.label + ': 도메인 형식이 아닙니다 (예: example.com)');
@@ -98,6 +115,40 @@ export function validateField(key, raw) {
   // group
   if (s.length > 40) throw new Error(f.label + ': 40자 이하');
   return s;
+}
+
+// 서버 목록 — [{ id, name, origin, fallback, blocked }] (JSON 문자열로 저장)
+//   id: 영문 소문자 · 숫자 · - · _ (연결 기록 · 화면 상태에 쓰는 키 — 한 번 정하면 그대로)
+//   기본(fallback) 서버는 정확히 하나, 막을 수 없음
+export function parseServers(raw) {
+  try { const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(v) ? v : []; }
+  catch (e) { return []; }
+}
+const SERVER_ID = /^[a-z0-9][a-z0-9_-]{0,19}$/;
+function validateServers(s, f) {
+  let list;
+  try { list = JSON.parse(s); } catch (e) { throw new Error(f.label + ': 형식이 잘못되었습니다'); }
+  if (!Array.isArray(list) || !list.length) throw new Error(f.label + ': 하나 이상 있어야 합니다');
+  if (list.length > f.max) throw new Error(f.label + ': ' + f.max + '개까지');
+  const ids = new Set(), names = new Set(), origins = new Set();
+  const out = list.map((x, i) => {
+    if (!x || typeof x !== 'object') throw new Error(f.label + ' ' + (i + 1) + '번: 형식이 잘못되었습니다');
+    const id = String(x.id || '').trim().toLowerCase();
+    const name = String(x.name || '').trim();
+    const origin = String(x.origin || '').trim().toLowerCase().replace(/\.$/, '');
+    if (!SERVER_ID.test(id)) throw new Error(f.label + ' ' + (i + 1) + '번: 키가 올바르지 않습니다');
+    if (!name || name.length > 20 || CTRL.test(name)) throw new Error(f.label + ' ' + (i + 1) + '번: 이름은 1~20자');
+    if (!DOMAIN.test(origin)) throw new Error(f.label + ' ' + name + ': 주소가 도메인 형식이 아닙니다 (예: origin.example.com)');
+    if (ids.has(id)) throw new Error(f.label + ': 키가 겹칩니다 — ' + id);
+    if (names.has(name.toLowerCase())) throw new Error(f.label + ': 이름이 겹칩니다 — ' + name);
+    if (origins.has(origin)) throw new Error(f.label + ': 주소가 겹칩니다 — ' + origin);
+    ids.add(id); names.add(name.toLowerCase()); origins.add(origin);
+    return { id, name, origin, fallback: !!x.fallback, blocked: !!x.blocked };
+  });
+  const fb = out.filter((x) => x.fallback);
+  if (fb.length !== 1) throw new Error(f.label + ': 기본 서버는 하나만 정합니다');
+  if (fb[0].blocked) throw new Error(f.label + ': 기본 서버는 막을 수 없습니다');
+  return out;
 }
 
 export function fieldLabel(key) {

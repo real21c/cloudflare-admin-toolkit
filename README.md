@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md)
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![License: MIT + Commons Clause](https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-green.svg)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-blue)
 
@@ -13,7 +13,7 @@ English | [한국어](README.ko.md)
 - No external server, zero dependencies
 - Developer: **Dongmin Kim** ([@real21c](https://github.com/real21c))
 - A personal project, developed and published since 2026-09-25
-- License: MIT
+- License: MIT + Commons Clause (free to use · not for sale)
 
 > **Note:** the UI and the in-app help are in Korean. Timestamps are shown in KST.
 
@@ -25,6 +25,8 @@ Everything is simulated data, so feel free to click anything. It resets every 30
 ![Security — apply and update the Scan check rule on every zone at once](docs/security.png)
 
 ![IP Rules — browse, classify and bulk-manage thousands of IP Access Rules](docs/ip-rules.png)
+
+![Custom Hostnames — connect domains to a paid-plan zone with one server button](docs/hostnames.png)
 
 ![Bulk Redirects — the redirect list as a tree grouped by target; add · copy · edit · delete](docs/redirects.png)
 
@@ -50,6 +52,7 @@ This toolkit does that:
 | **Security › IP Rules** | Browse · classify · delete thousands of IP Access Rules |
 | **Security › Scan check · Crawler check** | Apply WAF rules to every zone at once |
 | **Security › Challenge check** | One Managed Challenge rule, edited as a list of addresses |
+| **Custom Hostnames** | Connect domains to a paid-plan zone (Cloudflare for SaaS) per server |
 | **Bulk Redirects** | Redirect list as a tree grouped by target — add · copy · edit · delete |
 | **R2 Clean up** | Builds `rclone move` commands for a trash bucket |
 | **Change log** | Who / when / what, most recent 1,000 entries |
@@ -86,6 +89,20 @@ This toolkit does that:
 - Shows which lines change before applying
 - Other rules in the zone are kept
 
+### Custom Hostnames
+- Sends a domain through a paid-plan zone (SaaS zone) to your web server — faster than a Free zone alone
+- Check domains → press a **server button** → confirm
+- Done automatically while the page is open
+  - registers the Custom Hostname
+  - adds the validation TXT
+  - switches the record to CNAME once Active
+  - removes the TXT
+- Servers are set in Settings — add · delete · one default (= the SaaS zone's Fallback origin) · block
+- Change server or revert to the original records the same way
+- An empty domain (no record yet) gets `@` · `www` as CNAME
+- Domains can be pinned to the top of the list
+- Optional — leave it unset if you don't use it
+
 ### Bulk Redirects
 - The account's redirect list as a **tree grouped by target**
 - Add a source by typing just the domain under a target
@@ -117,8 +134,9 @@ This toolkit does that:
 
 ### Settings
 - Target IP, default group, cache TTL, asset zone, Challenge check target zone, API-call budget, OTP issuer
+- Custom Hostnames — SaaS zone, CNAME target, server list, pinned domains
 - Owner only
-- The chip next to the title (e.g. v1.5.0) shows the tool version
+- The chip next to the title (e.g. v1.6.0) shows the tool version
 
 ### UI
 - **Domain search**
@@ -186,6 +204,10 @@ Cloudflare dashboard → profile (top right) → **My Profile → API Tokens →
 - `Account · Account Rulesets · Read` (shows the rule link)
 - To add new source domains, `Zone · Zone · Edit` instead of `Zone · Zone · Read`
 - Account Resources: `Include · (that account)`
+
+**Custom Hostnames (optional — add to the domain token)**
+- `Zone · SSL and Certificates · Edit`
+- The SaaS zone needs Cloudflare for SaaS turned on (SSL/TLS › Custom Hostnames)
 
 **IP Rules token → `CF_IP_TOKEN` (optional)**
 - `Account · Account Firewall Access Rules · Edit`
@@ -349,12 +371,13 @@ src/worker.js        Workers entry — login · sessions · TOTP · static files
 src/api.js           API (shared by local and Workers)
 src/core.js          Cloudflare API calls · scope calculation · cache rule
 src/ip-api.js        IP Rules API
+src/hostnames-api.js Custom Hostnames API
 src/redirects-api.js Bulk Redirects API
 src/challenge-api.js Challenge check API
 src/settings.js      settings schema · validation
 src/store-d1.js      D1 storage (app_data · zone_state · change_log)
 src/otp.js           per-user TOTP · recovery codes
-public/              UI (index · security · challenge · ip · redirects · r2 · settings · help)
+public/              UI (index · security · challenge · ip · hostnames · redirects · r2 · settings · help)
 ```
 
 Zero dependencies (the bundled QR generator `src/vendor/qrcode.mjs` is MIT-licensed).
@@ -366,4 +389,8 @@ Other questions → real21c@gmail.com
 
 ## License
 
-MIT — [LICENSE](LICENSE)
+MIT + Commons Clause — [LICENSE](LICENSE)
+
+- Free to use, modify and share — for yourself or at work
+- Selling it, or selling a service built mainly on it, is not allowed
+- Keep the copyright notice

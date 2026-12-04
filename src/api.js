@@ -8,6 +8,7 @@ import {
 } from './core.js';
 import { createIpApi } from './ip-api.js';
 import { createChallengeApi } from './challenge-api.js';
+import { createHostnamesApi } from './hostnames-api.js';
 import { createRedirectsApi } from './redirects-api.js';
 import { createStoreData } from './log-store.js';
 import { FIELDS, SECTIONS, loadSettings, applySettings, pickDefaults, validateField, fieldLabel, isField } from './settings.js';
@@ -440,7 +441,11 @@ export function createApi({ store, config, data }) {
         const saved = await loadSettings(store);
         const next = Object.assign({}, saved);
         const entries = [];
-        const shown = (v) => (v === '' || v == null ? '(없음)' : v);
+        const shownRaw = (v) => (v === '' || v == null ? '(없음)' : v);
+        // 서버 목록(JSON)은 이름 · 주소만
+        const srvText = (v) => { try { return JSON.parse(v).map((x) => x.name + ' ' + x.origin + (x.fallback ? '(기본)' : '') + (x.blocked ? '(막음)' : '')).join(' · '); } catch (e) { return shownRaw(v); } };
+        let shownKey = '';
+        const shown = (v) => (shownKey === 'saasServers' ? srvText(v) : shownRaw(v));
         const keys = Object.keys(changes);
         if (keys.length > FIELDS.length) return { status: 400, body: { error: '항목이 너무 많습니다.' } };
         for (const k of keys) if (!isField(k)) return { status: 400, body: { error: '알 수 없는 항목: ' + k } };
@@ -448,6 +453,7 @@ export function createApi({ store, config, data }) {
           const v = changes[k];
           let val;
           try { val = v === null ? null : validateField(k, v); } catch (e) { return { status: 400, body: { error: e.message } }; }
+          shownKey = k;
           const before = saved[k] !== undefined ? saved[k] : defaults[k];
           // 기본값과 같은 값이면 바꾼 값으로 두지 않는다 (= 기본값으로)
           const toDefault = val === null || String(val) === String(defaults[k]);
@@ -482,6 +488,11 @@ export function createApi({ store, config, data }) {
     // Bulk Redirects 메뉴 — 계정 리다이렉트 목록을 도착 도메인별로
     if (path.startsWith('/api/redirects')) {
       return createRedirectsApi({ cf, store, config, appendLog })(method, path, query, body || {});
+    }
+
+    // Custom Hostnames 메뉴 — 다른 도메인을 유료 플랜 존(SaaS 존)에 붙인다
+    if (path.startsWith('/api/hostnames')) {
+      return createHostnamesApi({ cf, store, data, config, appendLog, getCache, putCacheEntries })(method, path, query, body || {});
     }
 
     if (path === '/api/verify' && method === 'GET') {

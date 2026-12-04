@@ -31,6 +31,7 @@ const MENU = [
     { key: 'crawler', href: '/security.html?rule=crawler', label: 'Crawler check' },
     { key: 'challenge', href: '/challenge.html', label: 'Challenge check' },
   ] },
+  { key: 'hostnames', href: '/hostnames.html', label: 'Custom Hostnames', icon: ICON.link },
   { key: 'redirects', href: '/redirects.html', label: 'Bulk Redirects', icon: ICON.redirect },
   { key: 'r2', href: '/r2.html', label: 'R2 Clean up', icon: ICON.bucket },
   { sec: '기록' },
@@ -46,6 +47,7 @@ export function currentMenu() {
   if (p === '/ip.html' || p === '/ip') return 'ip'; // Workers 는 /ip.html 을 /ip 로 돌려보낸다
   if (p === '/security.html' || p === '/security') return new URLSearchParams(location.search).get('rule') === 'crawler' ? 'crawler' : 'scan';
   if (p === '/challenge.html' || p === '/challenge') return 'challenge';
+  if (p === '/hostnames.html' || p === '/hostnames') return 'hostnames';
   if (p === '/redirects.html' || p === '/redirects') return 'redirects';
   if (p === '/r2.html' || p === '/r2') return 'r2';
   if (p === '/settings.html' || p === '/settings') return 'settings';

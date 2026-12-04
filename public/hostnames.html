@@ -1,0 +1,1673 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='9' width='17' height='13' fill='%236b6b6b'/%3E%3Crect x='6' y='2' width='16' height='13' fill='%23f6821f'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom Hostnames · Cloudflare Admin Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
+<link rel="stylesheet" href="/shell.css">
+<style>
+  /* IP Rules · Security 와 같은 틀 — 제목 줄 · 설명 · 상자 · 검색 · 필터 줄 · 표 위 작업 줄 · 표 (2026-11-27) */
+  .iphead { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .iphead h1 { margin: 0; }
+  .stats { color: var(--dim); font-size: 14px; }
+  .stats b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .iphead .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13.5px; flex-wrap: wrap; justify-content: flex-end; }
+  .iphead .right > * { flex: none; white-space: nowrap; }
+  /* 읽는 동안만 작은 콘솔 모양 (IP Rules 와 같음) — 오른쪽 진행 로그(.console)와 이름이 겹치지 않게 busy */
+  #freshness.busy {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px;
+    background: #0b0b0b; color: #fff; border: 1px solid var(--line);
+    font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+  .rhint { color: var(--dim); font-size: 14px; margin: 0 0 12px; }
+  .rstat { font-size: 14px; margin: -4px 0 12px; }
+  .rstat.bad { color: var(--red); }
+
+  /* 상자 — 현재 요금 · 왜 Custom Hostnames 인가 · 연결 (둥근 8px, 얇은 선) */
+  .box { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 12px 16px; margin-bottom: 12px; }
+  .box-h { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  /* 상단 한 상자 세 칸 — 현재 요금 | 연결 | 왜 (칸 사이 얇은 선 = 1px 틈으로 선 색이 보이게) (2026-11-30) */
+  .top { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.35fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .top > section { background: var(--panel); padding: 12px 16px; min-width: 0; font-size: 14px; }
+  .top > section.box { margin: 0; border: 0; border-radius: 0; }
+  .top h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  @media (max-width: 1680px) { .top { grid-template-columns: 200px minmax(0, 1fr); } .top > section:last-child { grid-column: 1 / -1; } }
+  @media (max-width: 640px) { .top { grid-template-columns: minmax(0, 1fr); } }
+  /* 현재 요금 */
+  .cbig { font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .cbig small { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 4px; }
+  .cline { margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .cline b { font-weight: 600; }
+  .cline.over b { color: var(--red); }
+  .cnote { margin-top: 2px; color: var(--dim); font-size: 13px; }
+  /* 사용량 막대 — 무료 개수 대비 */
+  .cbar { height: 4px; margin: 10px 0 2px; background: var(--line-soft); border-radius: 2px; overflow: hidden; }
+  .cbar i { display: block; height: 100%; background: var(--cf-blue); }
+  .cbar.over i { background: var(--red); }
+  /* 왜 — 문제 | 해결 */
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 8px; margin: 0; }
+  .kv dt { color: var(--dim); font-size: 13px; padding-top: 1px; }
+  .kv dd { margin: 0; }
+  .kv ul { margin: 0; padding: 0; list-style: none; }
+  .kv li { line-height: 1.6; }
+  .kv li.alarm { color: var(--red); font-weight: 600; }
+  .kv li.alarm .amt { font-variant-numeric: tabular-nums; }
+  /* 화면 위 안내 — 한 줄 설명 · 단계 칸 넷(칸 사이 얇은 선) · 주의 한 줄 (2026-11-30) */
+  .guide { margin: 0 0 12px; font-size: 14px; }
+  .glead { margin: 0 0 8px; }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none;
+    background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .steps li { background: var(--panel); padding: 10px 14px; min-width: 0; }
+  .steps li > i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px;
+    border: 1px solid var(--cf-blue); border-radius: 50%; color: var(--cf-blue); font-style: normal; font-size: 12px; font-weight: 600; vertical-align: 1px; }
+  .steps li > b { font-weight: 600; }
+  .steps li > span { display: block; margin-top: 6px; color: var(--dim); font-size: 13px; line-height: 1.7; }
+  .steps em { font-style: normal; }
+  .steps .mb { display: inline-block; padding: 0 7px; line-height: 22px; border: 1px solid var(--btn-line); border-radius: 6px;
+    background: var(--btn-bg); color: var(--btn-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .steps .chip { margin: 0; }
+  .gwarn { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+  @media (max-width: 1000px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+  /* 연결 — 항목마다 한 줄: 이름 | 값 */
+  .conn { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; font-size: 14px; }
+  .conn > span { padding: 6px 0; border-top: 1px solid var(--line-soft); }
+  .conn > span:nth-child(-n+2) { border-top: 0; padding-top: 0; }
+  .conn .k { color: var(--dim); font-size: 13px; padding-top: 7px; }
+  .conn > span:first-child { padding-top: 1px; }
+  .conn .v { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
+  .conn .v b { white-space: nowrap; font-weight: 600; }
+  .conn .v .k2 { color: var(--dim); font-size: 13px; }
+  .conn .chip { margin-left: 0; }
+  /* 존 두 줄 | 서버 세 줄 사이 소제목 */
+  /*   이름은 .csub — shell.css 의 .sub(margin-bottom 18px)와 겹치지 않게 */
+  .conn > .csub { grid-column: 1 / -1; color: var(--dim); font-size: 12px; padding: 10px 0 2px; }
+  .conn > .csub + span, .conn > .csub + span + span { border-top: 0; }
+  .over { color: var(--amber); }
+
+  #q { width: 100%; margin-bottom: 4px; padding-left: 34px; background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center; }
+
+  /* 필터 — 묶음마다 하나만 고르고(맨 앞 '전체'), 묶음끼리는 함께 적용 (IP Rules 와 같은 모양) */
+  .cats { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 12px; }
+  .cats .fgroup { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; white-space: nowrap; height: 34px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .cats .fgroup::-webkit-scrollbar { display: none; }
+  .cats .ftitle { color: var(--dim); font-size: 13px; width: 4.6em; flex: none; }
+  .cats .fbtns { display: flex; gap: 6px; }
+  .cats button[data-g] { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .cats button[data-g][data-v=""] { width: 112px; justify-content: flex-start; }
+  .cats button[data-g] b { font-weight: 400; color: var(--dim); margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .cats button[data-g].active { border-color: var(--cf-blue); background: var(--cf-blue-bg); }
+  .cats button[data-g]:disabled { opacity: .6; }
+
+  /* 표 위 작업 줄 — 왼쪽 사용 개수, 오른쪽 연결 · 되돌리기 */
+  .tblbar { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; flex-wrap: wrap; }
+  .tblbar .grow { flex: 1; }
+  .tblbar button { flex: none; white-space: nowrap; }
+  .tblbar button b { font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .tblbar button.primary b { color: rgba(255,255,255,.85); }
+  .srvbtns { display: contents; } /* 서버 연결 버튼 — 설정 › Custom Hostnames › 서버 목록대로 */
+  button.primary .slogo { box-shadow: 0 0 0 1px rgba(255,255,255,.7); } /* 파란 버튼 위 로고가 묻히지 않게 */
+  .usage { font-size: 14px; color: var(--dim); }
+  /* 서버 로고 (IP Rules 네이버 · 구글과 같은 14px) */
+  .slogo { width: 14px; height: 14px; flex: none; vertical-align: -2px; border-radius: 2px; }
+  .tblbar button, .cats button[data-g] { gap: 6px; }
+  .tblbar button { display: inline-flex; align-items: center; }
+  .srvn { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .conn .k .slogo { margin-right: 6px; }
+  .usage b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .auto { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; padding-bottom: 10px; }
+
+  /* 표 — IP Rules 와 같은 모양: 머리글 14px 굵게 · 줄 40px · 바깥 둥근 8px */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th, td { padding: 4px 12px; height: 40px; line-height: 21px; text-align: left; vertical-align: middle; }
+  th { font-size: 14px; font-weight: 600; color: var(--text); background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--cf-blue); }
+  th.sortable .arr { display: inline-block; width: 10px; margin-left: 3px; font-size: 10px; }
+  td { border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--bg); }
+  td.c, th.c { text-align: center; }
+  td .chip { margin-left: 0; white-space: nowrap; } /* 칩 글자는 꺾지 않음 — 좁으면 표가 상자 안에서 옆으로 */
+  td.rec .chip { font-variant-numeric: tabular-nums; }
+  td.exp { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dname { font-weight: 500; }
+  .card tbody td { white-space: nowrap; } /* 칸 안에서 줄을 꺾지 않음 — 도메인 + 숨은 이름 고르기 버튼, 서버 이름이 꺾여 줄 높이가 어긋나던 것. 좁으면 표가 상자 안에서 옆으로 */
+  .na { color: var(--dimmer); }
+  /* 이름 고르기 — 도메인 칸의 작은 버튼 (고른 도메인은 늘 보임, 아니면 줄에 마우스를 올렸을 때) */
+  .pickbtn { margin-left: 8px; height: 24px; padding: 0 8px; font-size: 13px; }
+  tbody tr:not(:hover) .pickbtn:not(.on) { visibility: hidden; }
+  .pickbtn.on { color: var(--text); border: 1px solid var(--line); background: var(--panel); }
+  /* 목록 한 줄 요약 (2026-11-28) — 이름: 앞 3개 + 외 N개 · 서버: 서버별 개수 · 상태: 칩 + 남은 일 개수. 이름 하나씩은 ▸ 로 펼쳐서 */
+  td.nms { color: var(--text); }
+  td.nms .more, td .cnt, .sdet { color: var(--dim); font-variant-numeric: tabular-nums; }
+  td .cnt { margin-left: 4px; }
+  .srvs { display: inline-flex; align-items: center; gap: 14px; }
+  .sdet { margin-left: 8px; font-size: 13px; }
+  .sdet .bad { color: var(--red); }
+  /* 이름 펼치기 — 도메인 앞 ▸ · 펼친 이름 줄 (2026-11-28 이름별 서버) */
+  .expbtn { width: 22px; height: 22px; padding: 0; margin-right: 6px; font-size: 12px; color: var(--dim); vertical-align: middle; }
+  .expbtn.on { color: var(--cf-blue); }
+  .expbtn:disabled { visibility: hidden; }
+  tbody tr.sub > td { height: 34px; font-size: 13.5px; }
+  tbody tr.sub td.subname { padding-left: 46px; }
+  tbody tr.sub td.subname .sn { font-weight: 500; }
+  tbody tr.sub td.subrec .rv { display: inline-block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--dim); font-variant-numeric: tabular-nums; }
+  tbody tr.subhead > td { height: 30px; }
+  tbody tr.subhead td.subnote { padding-left: 46px; color: var(--dim); font-size: 13px; }
+  .subbar { display: flex; align-items: center; gap: 8px; }
+  .subbar button { height: 24px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+  /* 서버 고르기 — 붙은 버튼 묶음. 켜진 것 = 쓸 서버(파랑), 지금 서버는 굵게 */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; vertical-align: middle; }
+  .seg .segb { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; font-size: 12.5px; font-weight: 500; border: none; border-radius: 0; background: transparent; color: var(--dim); white-space: nowrap; }
+  .seg .segb + .segb { border-left: 1px solid var(--line); }
+  .seg .segb.cur { color: var(--text); font-weight: 700; }
+  .seg .segb.on { background: var(--cf-blue); color: #fff; }
+  .seg .segb:disabled { opacity: .45; cursor: default; }
+  .seg .segb .slogo { width: 13px; height: 13px; border-radius: 2px; }
+  .planto { margin-left: 6px; font-size: 12.5px; color: var(--cf-blue); font-weight: 600; white-space: nowrap; }
+  .psrv { flex: 0 0 auto; display: inline-flex; align-items: center; }
+  /* 맨 위 고정 도메인 — DNS 화면과 같은 옅은 파란 바탕 */
+  tbody tr.pin > td, tbody tr.pin:hover > td, tbody tr.pinrec > td { background: var(--pin-bg); }
+  :root { --pin-bg: rgba(0, 81, 195, .07); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pin-bg: rgba(51, 132, 255, .11); } }
+  :root[data-theme="dark"] { --pin-bg: rgba(51, 132, 255, .11); }
+
+  /* 창 (이름 고르기 · 연결 · 되돌리기 확인) — 가운데, 둥근 12px */
+  .overlay {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .overlay .ovl-box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 24px; max-width: 92vw; box-shadow: 0 12px 48px rgba(0,0,0,.4);
+  }
+  .ovl-title { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+  .pick-box { width: 780px; }
+  .pick-hint { font-size: 13.5px; color: var(--dim); line-height: 1.6; margin: -6px 0 12px; }
+  .pick-q { width: 100%; margin-bottom: 8px; }
+  .pick-list { max-height: 52vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .pick-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+  .pick-row:last-child { border-bottom: none; }
+  .pick-row:hover { background: var(--bg); }
+  .pick-row.off { cursor: default; color: var(--dimmer); }
+  .pick-row .pnm { flex: 0 0 170px; font-weight: 600; font-size: 14px; word-break: break-all; }
+  .pick-row .prc { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); word-break: break-all; }
+  .pick-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .pick-foot .grow { flex: 1; }
+  .pick-foot .cnt { font-size: 14px; }
+
+  /* 확인 창 (연결 · 되돌리기) — 위: 합계 숫자 / 가운데: 도메인 블록 (이름 한 줄에 하나) / 아래: 비용 */
+  .overlay .ask-box { width: 680px; padding: 0; display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; }
+  .ask-head { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); }
+  .ask-title { font-size: 18px; font-weight: 600; }
+  .ask-title .srv { padding: 1px 7px; color: #fff; margin-right: 6px; border-radius: 4px; }
+  .ask-sum { display: flex; gap: 0; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .ask-sum > div { flex: 1; padding: 8px 12px; border-right: 1px solid var(--line); }
+  .ask-sum > div:last-child { border-right: none; }
+  .ask-sum .k { font-size: 13px; color: var(--dim); }
+  .ask-sum .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .ask-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px; }
+  .ask-zone { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .ask-zone:last-child { border-bottom: none; }
+  .ask-zone .zn { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .ask-names { display: grid; grid-template-columns: 180px 1fr; row-gap: 3px; padding-left: 14px; font-size: 14px; }
+  .ask-names .nm { font-weight: 500; word-break: break-all; }
+  .ask-names .td { font-weight: 500; }
+  .td.new { color: var(--cf-orange-dk); }
+  .td.move { color: var(--cf-blue); }
+  .td.del { color: var(--red); }
+  .td.keep { color: var(--dimmer); font-weight: 400 !important; }
+  .ask-steps { padding: 10px 22px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); line-height: 1.7; }
+  .ask-cost { display: flex; border-top: 1px solid var(--line); }
+  .ask-cost > div { flex: 1; padding: 10px 22px; border-right: 1px solid var(--line); }
+  .ask-cost > div:last-child { border-right: none; }
+  .ask-cost .k { font-size: 13px; color: var(--dim); }
+  .ask-cost .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  /* 설명(초과 개수 · 원화 · 무료 개수)은 금액 아래 줄로 — 금액 옆에서 줄이 꺾이지 않게 */
+  .ask-cost .v small { display: block; font-size: 13.5px; font-weight: 400; color: var(--dim); margin-top: 2px; }
+  .ask-cost.over { background: var(--red-bg); }
+  .ask-cost.over .v { color: var(--red); }
+  .ask-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 22px; border-top: 1px solid var(--line); }
+  .ask-foot button { white-space: nowrap; }
+  .ask-foot .go { color: #fff; border: none; font-weight: 600; }
+  .bg-apply, button.bg-apply:hover:not(:disabled) { background: var(--cf-blue); }
+  .bg-off, button.bg-off:hover:not(:disabled) { background: #6b6b6b; }
+  .ask-foot .go:hover:not(:disabled) { filter: brightness(1.1); }
+
+  /* 처음 열 때 — 다 받기 전엔 실제 화면(#content)을 숨기고 같은 모양의 회색 뼈대(#skel). 다 받으면 뼈대를 빼고 화면을 부드럽게 */
+  #content { transition: opacity .25s ease-out; }
+  body.loading #content { display: none; }
+  body:not(.loading) #skel { display: none; }
+  #content.fadein { opacity: 0; }
+  #skel .sk { display: block; border-radius: 4px; background: var(--line-soft); animation: skel 1.4s ease-in-out infinite; }
+  #skel .box .sk { height: 14px; margin: 9px 0; }
+  #skel .box .sk.h { width: 120px; height: 16px; margin-top: 2px; }
+  #skel .sk.q { height: 36px; border-radius: 8px; margin-bottom: 4px; }
+  #skel .srow { display: flex; gap: 6px; align-items: center; height: 34px; margin-top: 8px; overflow: hidden; }
+  #skel .srow .ft { width: 4.6em; flex: none; height: 14px; }
+  #skel .srow .pill { height: 34px; border-radius: 8px; flex: none; }
+  #skel .tbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
+  #skel .tbar .btns { display: flex; gap: 8px; }
+  #skel .card { padding: 4px 16px; overflow: hidden; }
+  #skel .card .sk { height: 14px; margin: 13px 0; }
+  #skel .card .sk.th { width: 40%; height: 16px; }
+  #skel .w92 { width: 92%; } #skel .w78 { width: 78%; } #skel .w64 { width: 64%; } #skel .w48 { width: 48%; } #skel .w30 { width: 30%; }
+  @keyframes skel { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #skel .sk { animation: none; } }
+
+  /* 맨 위 2px 주황 막대 — 레코드 읽기 진행 (IP Rules 와 같은 자리) */
+  #prog { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80; overflow: hidden; pointer-events: none; }
+  #prog > i { display: block; height: 100%; width: 0; background: var(--cf-orange); transition: width .4s ease-out; }
+
+  /* 연결 · 되돌리기 진행 — 오른쪽 아래 작업 상자 (IP Rules 와 같음). 진행 로그가 열려 있으면 그 왼쪽 */
+  #ovl { position: fixed; right: 20px; bottom: 20px; z-index: 60; }
+  body.con-open:not(.con-min) #ovl { right: 400px; }
+  body.con-open.con-min #ovl { right: 60px; }
+  #ovl .ovl-box { width: min(340px, calc(100vw - 40px)); padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 48px rgba(0,0,0,.4); }
+  #ovl .ovl-title { font-size: 14px; margin-bottom: 0; }
+  .ovl-bar { height: 6px; background: var(--line-soft); border-radius: 3px; overflow: hidden; margin: 10px 0 6px; }
+  .ovl-bar > i { display: block; height: 100%; width: 0; background: var(--cf-orange); transition: width .2s; }
+  .ovl-sub { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; }
+
+  /* 진행 로그 — 오른쪽 콘솔 (줄이 아래에 쌓이며 위로 밀려 올라감) */
+  .console { flex: 0 0 380px; min-width: 0; background: #111; border-left: 1px solid var(--line); color: #d4d4d4; }
+  .console-in { position: sticky; top: var(--tb, 56px); height: calc(100vh - var(--tb, 56px)); display: flex; flex-direction: column; }
+  .con-head {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid #2a2a2a; font-size: 13px; color: #9a9a9a; white-space: nowrap;
+  }
+  .con-head b { color: #e6e6e6; font-weight: 600; }
+  .con-head .grow { flex: 1; }
+  .con-head #conState { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 좁을 때 상태 글자가 줄어들고 버튼은 안 밀려남 */
+  .con-head button { flex: none; }
+  .con-head button {
+    background: transparent; border: 1px solid #333; color: #bbb; height: 24px; padding: 0 8px; font-size: 13px; border-radius: 6px;
+  }
+  .con-head button:hover { border-color: #555; color: #fff; background: transparent; }
+  .con-dot { width: 7px; height: 7px; background: #666; display: inline-block; border-radius: 50%; }
+  .con-dot.run { background: var(--cf-orange); animation: conblink 1s steps(2, start) infinite; }
+  @keyframes conblink { to { visibility: hidden; } }
+  .con-body {
+    flex: 1; overflow-y: auto; padding: 8px 10px 12px;
+    font: 13px/1.6 ui-monospace, SFMono-Regular, Consolas, 'Courier New', monospace;
+  }
+  .con-line { white-space: pre-wrap; word-break: break-all; }
+  .con-line .t { color: #6f6f6f; }
+  .con-line .z { color: #f0a050; }
+  .con-line.ok { color: #7bd88f; }
+  .con-line.warn { color: #e5c07b; }
+  .con-line.err { color: #ff7b72; }
+  .con-line.dim { color: #8a8a8a; }
+  .console.min { flex-basis: 40px; }
+  .console.min .con-body, .console.min .con-head > :not(.con-tg) { display: none; }
+  .console.min .con-head { justify-content: center; padding: 8px 0; border-bottom: none; }
+
+  /* 1280px 이하 — 진행 로그를 좁혀 본문(표)을 넓게 */
+  @media (max-width: 1280px) and (min-width: 801px) {
+    .console { flex-basis: 300px; }
+    body.con-open:not(.con-min) #ovl { right: 320px; }
+  }
+  @media (max-width: 800px) {
+    .tblbar .usage { flex: 1 1 100%; } /* 폰 — 위: 대상 글자, 아래: 버튼을 왼쪽부터 나란히 */
+    .tblbar .grow { display: none; }
+    .console {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; flex: none;
+      height: 42vh; border-left: none; border-top: 1px solid #333;
+    }
+    .console-in { position: static; height: 100%; }
+    .console.min { height: auto; }
+    .console.min .con-head > :not(.con-tg) { display: initial; }
+    .console.min .con-head > .grow { display: block; }
+    .console.min .con-head { justify-content: flex-start; padding: 8px 10px; }
+    body.con-open .wrap { padding-bottom: 44vh; }
+    body.con-open:not(.con-min) #ovl { right: 10px; bottom: calc(42vh + 10px); }
+    body.con-open.con-min #ovl { right: 10px; bottom: 56px; }
+    .wrap { padding: 14px 10px; }
+    .cats { align-items: stretch; }
+    .overlay .ovl-box { width: 92vw; padding: 18px 16px; }
+    th, td { padding-left: 6px; padding-right: 6px; }
+  }
+  @media (max-width: 520px) {
+    /* 폰 — 만료 · 그룹 열은 숨김 */
+    .card .col-exp, .card .col-grp { display: none; }
+    .pick-row .pnm { flex-basis: 110px; }
+    .pick-row { flex-wrap: wrap; }
+    .pick-row .psrv { margin-left: 26px; } /* 폰 — 서버 버튼은 다음 줄, 이름 글자에 맞춰 */
+    .ask-names { grid-template-columns: 110px 1fr; padding-left: 6px; }
+    .ask-head, .ask-list, .ask-steps, .ask-cost > div, .ask-foot { padding-left: 14px; padding-right: 14px; }
+    .card > table > thead > tr > th:nth-child(1) { width: 32px; }
+  }
+</style>
+</head>
+<body class="loading">
+
+<div class="topbar">
+  <span class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="9" width="17" height="13" fill="#6b6b6b"/><rect x="6" y="2" width="16" height="13" fill="#f6821f"/>
+    </svg>
+    Cloudflare Admin Toolkit
+  </span>
+  <span class="grow"></span>
+  <button class="tiny hide" id="btnOtp" title="로그인할 때 구글 OTP 6자리를 함께 받습니다">2단계 인증</button>
+  <button class="tiny hide" id="btnLogout">로그아웃</button>
+</div>
+
+<div class="app">
+<nav id="side" class="side"></nav>
+<main class="main">
+<div class="wrap">
+  <div class="iphead">
+    <h1>Custom Hostnames</h1>
+    <div class="stats">도메인 <b id="cntTotal">-</b> · 표시 <b id="cntShown">-</b> · 선택 <b id="cntSel">0</b></div>
+    <div class="right">
+      <span id="freshness" class="busy">불러오는 중</span>
+      <button id="btnReload" data-ico="refresh" title="각 도메인의 연결 대상 이름 레코드와 Custom Hostname 상태를 전부 다시 읽습니다">새로고침</button>
+    </div>
+  </div>
+  <div class="cfpath" title="같은 설정을 Cloudflare 대시보드에서 볼 수 있는 위치"><span class="cfp-k">Cloudflare</span><span class="cfp-v">[SaaS 존] <i>›</i> SSL/TLS <i>›</i> Custom Hostnames</span></div>
+  <div class="guide">
+    <p class="glead">도메인을 유료 플랜 존(SaaS 존)을 거쳐 웹서버로 가게 바꾸는 곳 (= 연결). Pro 존을 거치면 사이트가 빨라집니다.</p>
+    <ol class="steps">
+      <li><i>1</i><b>도메인 체크</b><span>아래 목록에서</span></li>
+      <li><i>2</i><b>서버 버튼</b><span>목록 바로 위 오른쪽 <span id="guideSrv"></span> — 그 사이트가 있는 서버</span></li>
+      <li><i>3</i><b>확인</b><span>바뀔 이름을 보여 줌</span></li>
+      <li><i>4</i><b>자동 진행</b><span>상태가 <em class="chip ok">완료</em> 가 되면 끝</span></li>
+    </ol>
+    <p class="gwarn">버튼은 그 도메인의 이름 전부를 그 서버로 바꿈 · 이름 하나만 바꾸려면 도메인 앞 ▸ · 자동 진행은 이 화면을 열어 둔 동안만 (닫았으면 다시 체크하고 버튼)</p>
+  </div>
+  <div class="rstat hide" id="rstat"></div>
+  <div id="notice" class="notice hide"></div>
+  <div id="prog"><i style="width:8%"></i></div>
+
+  <div id="skel" aria-hidden="true">
+    <div class="top"><section class="box"><i class="sk h"></i><i class="sk w48"></i><i class="sk w30"></i></section><section class="box"><i class="sk h"></i><i class="sk w64"></i><i class="sk w78"></i><i class="sk w64"></i><i class="sk w48"></i></section><section class="box"><i class="sk h"></i><i class="sk w92"></i><i class="sk w78"></i><i class="sk w92"></i><i class="sk w64"></i><i class="sk w78"></i></section></div>
+    <i class="sk q"></i>
+    <div class="srow"><i class="sk ft"></i><i class="sk pill" style="width:112px"></i><i class="sk pill" style="width:96px"></i><i class="sk pill" style="width:120px"></i><i class="sk pill" style="width:84px"></i></div>
+    <div class="srow"><i class="sk ft"></i><i class="sk pill" style="width:112px"></i><i class="sk pill" style="width:88px"></i><i class="sk pill" style="width:92px"></i><i class="sk pill" style="width:72px"></i></div>
+    <div class="srow"><i class="sk ft"></i><i class="sk pill" style="width:112px"></i><i class="sk pill" style="width:110px"></i><i class="sk pill" style="width:76px"></i><i class="sk pill" style="width:86px"></i><i class="sk pill" style="width:72px"></i></div>
+    <div class="tbar"><i class="sk" style="width:260px;height:14px"></i><span class="btns"><i class="sk pill" style="width:116px;height:34px;border-radius:8px"></i><i class="sk pill" style="width:84px;height:34px;border-radius:8px"></i><i class="sk pill" style="width:96px;height:34px;border-radius:8px"></i></span></div>
+    <div class="card"><i class="sk th"></i><i class="sk w92"></i><i class="sk w78"></i><i class="sk w92"></i><i class="sk w64"></i><i class="sk w92"></i><i class="sk w78"></i><i class="sk w92"></i><i class="sk w64"></i></div>
+  </div>
+
+  <div id="content">
+  <div class="top">
+    <section id="cost"></section>
+    <section><h3>연결 정보</h3><div id="conn"></div></section>
+    <section id="why"></section>
+  </div>
+
+  <input type="text" id="q" placeholder="도메인 검색" autocomplete="off" spellcheck="false">
+  <section class="cats">
+    <div class="fgroup"><span class="ftitle">그룹</span><span class="fbtns" id="tabs"></span></div>
+    <div class="fgroup"><span class="ftitle">상태</span><span class="fbtns" id="sfilter"></span></div>
+    <div class="fgroup"><span class="ftitle">서버</span><span class="fbtns" id="vfilter"></span></div>
+  </section>
+
+  <div class="tblbar">
+    <span class="usage" id="usage"></span>
+    <span class="grow"></span>
+    <span class="srvbtns" id="srvBtns"></span>
+    <button class="danger" id="btnRevert" data-ico="undo" disabled>되돌리기<b id="revertSub"></b></button>
+  </div>
+  <div class="auto hide" id="auto">
+    <span id="autoText"></span>
+    <button class="ghost tiny" id="btnStop">자동 진행 멈춤</button>
+  </div>
+
+  <div id="view"></div>
+  </div>
+</div>
+</main>
+<aside class="console hide" id="console">
+  <div class="console-in">
+    <div class="con-head">
+      <span class="con-dot" id="conDot"></span>
+      <b>진행 로그</b>
+      <span id="conState"></span>
+      <span class="grow"></span>
+      <button id="conClear" title="로그 지우기">지우기</button>
+      <button class="con-tg" id="conToggle" title="접기 · 펴기">▸</button>
+    </div>
+    <div class="con-body" id="conBody"></div>
+  </div>
+</aside>
+</div>
+
+<div class="hide" id="ovl">
+  <div class="ovl-box">
+    <div class="ovl-title" id="ovlTitle"></div>
+    <div class="ovl-bar"><i id="ovlFill"></i></div>
+    <div class="ovl-sub" id="ovlSub"></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="pickOvl">
+  <div class="ovl-box pick-box">
+    <div class="ovl-title" id="pickTitle"></div>
+    <div class="pick-hint">체크한 이름만 Custom Hostname으로 연결합니다. 고르지 않은 도메인은 @ · www · m.<br>
+      서버 버튼 — 파란 것이 지금 서버. 다른 서버를 누르면 저장할 때 그 이름만 바뀝니다 (새 이름은 그 서버로 등록).<br>
+      192.0.2.1(Bulk Redirects용) · Pages 이름은 고를 수 없습니다.</div>
+    <input type="text" class="pick-q" id="pickQ" placeholder="이름 검색" autocomplete="off" spellcheck="false">
+    <div class="pick-list" id="pickList"></div>
+    <div class="pick-foot">
+      <span class="cnt" id="pickCnt"></span>
+      <span class="grow"></span>
+      <button class="tiny" id="pickCancel">취소</button>
+      <button class="tiny primary" id="pickSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hide" id="askOvl">
+  <div class="ovl-box ask-box">
+    <div class="ask-head">
+      <div class="ask-title" id="askTitle"></div>
+      <div class="ask-sum" id="askSum"></div>
+    </div>
+    <div class="ask-list" id="askList"></div>
+    <div class="ask-steps" id="askSteps"></div>
+    <div class="ask-cost" id="askCost"></div>
+    <div class="ask-foot">
+      <button id="askNo">취소</button>
+      <button class="go" id="askYes"></button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { $, el, setBusyCheck } from '/shell.js';
+
+const POLL_SEC = 20;      // 자동 진행 — Custom Hostname 상태 확인 간격
+const state = {
+  zones: [], groups: { order: [], map: {} }, hosts: {}, names: ['@', 'www', 'm'],
+  saasZone: '', target: '', origins: {}, servers: [], fbId: '', saasPlan: '', pro: { monthly: 25, annual: 20 }, fx: null, fallback: null, free: 100, price: 0.1, perCall: 2,
+  tab: '__all__', filter: 'all', srv: 'all', selected: new Set(), busy: false, // srv: 서버 필터 — all · 서버 키 · none(등록된 이름 없음)
+  sort: { key: null, dir: 1 }, // 표 정렬 — key: 'name' · 'names'(이름 개수) · 'server' · 'state', dir: 1 오름차순 · -1 내림차순
+  watch: new Map(), timer: null, nextAt: 0, // watch: 도메인 id → 보낼 서버 키(설정의 서버 id | null = 그대로)
+  // 이름(서브도메인)별 서버 — 펼친 줄에서 고른 것. 도메인 id → Map(이름 → 서버 키), '적용' 을 눌러야 바뀐다.
+  // 위 연결 버튼(도메인째)은 빠진 이름 등록 + 인증만 하고 이미 있는 이름의 서버는 바꾸지 않는다 (2026-11-28)
+  plan: new Map(), open: new Set(), pins: [], // open: 이름을 펼친 도메인 · pins: 맨 위 고정 도메인
+};
+let query = '';
+setBusyCheck(() => state.busy);
+
+async function api(path, opt) {
+  const r = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt || {}));
+  if (r.status === 401) { location.href = '/login'; throw new Error('세션이 만료되었습니다.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.message || ('HTTP ' + r.status));
+  return j;
+}
+const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+
+// ── 상태 계산 ─────────────────────────────────────────────
+const hostOf = (n) => state.hosts[n.host] || null;
+const isActive = (h) => !!h && h.status === 'active' && h.ssl === 'active';
+// 이미 Cloudflare 를 타는 이름 — Cloudflare 가 "CNAME 먼저" 라고 함. 인증서가 Active 면 CNAME 을 먼저 바꾼다
+const NEED_CNAME = /CNAME to this zone|DNS target needs to point/i;
+const cnameFirst = (h) => !!h && h.status !== 'active' && h.ssl === 'active' && (h.errors || []).some((e) => NEED_CNAME.test(e));
+// 인증서는 준비됨, Hostname 만 확인 중
+const hostWait = (h) => !!h && h.status !== 'active' && h.ssl === 'active';
+// 서버 — 설정 › Custom Hostnames › 서버 목록 (화면을 읽을 때 채움). 키 → 이름
+const SERVER_WORD = {};
+// 서버 색 — 처음 세 서버는 예전 색 그대로, 새 서버는 차례로
+const SRV_COLOR = {};
+const SRV_PALETTE = ['var(--cf-orange)', 'var(--pri-bot)', 'var(--green)', '#7c3aed', '#0e7490', '#be185d', '#4d7c0f', '#b45309', '#475569'];
+const srvColor = (k) => SRV_COLOR[k] || SRV_PALETTE[Math.max(0, state.servers.findIndex((x) => x.id === k)) % SRV_PALETTE.length];
+const SRV_LOGO = {}; // 서버 로고 — 공개판은 없음 (이름만)
+const srvLogo = (k) => { const d = document.createElement('span'); d.innerHTML = SRV_LOGO[k] || ''; return d.firstElementChild; };
+// 로고 + 서버 이름
+const srvName = (k) => { const s = el('span', 'srvn'); const lg = srvLogo(k); if (lg) s.append(lg); s.append(document.createTextNode(SERVER_WORD[k] || k)); return s; };
+// 막은 서버 — 연결 · 서버 변경을 막는다 (버튼은 보이게)
+const BLOCKED_SRV = new Set();
+// Hostname 이 보내는 서버 — Custom origin 이 없으면 기본 서버(Fallback)
+const serverOf = (h) => (!h.origin || h.origin === state.origins[state.fbId] ? state.fbId : Object.keys(state.origins).find((k) => state.origins[k] === h.origin) || h.origin);
+// 서버 목록 받기 → 이름 · 막음 · 표 위 버튼 · 안내
+function setServers(list) {
+  state.servers = list || [];
+  state.fbId = (state.servers.find((x) => x.fallback) || {}).id || '';
+  for (const k of Object.keys(SERVER_WORD)) delete SERVER_WORD[k];
+  BLOCKED_SRV.clear();
+  for (const x of state.servers) { SERVER_WORD[x.id] = x.name; if (x.blocked) BLOCKED_SRV.add(x.id); }
+  const box = $('#srvBtns'); box.innerHTML = '';
+  for (const x of state.servers) {
+    const b = el('button', x.blocked ? null : 'primary');
+    b.id = 'btnSrv-' + x.id; b.disabled = true;
+    const lg = srvLogo(x.id); if (lg) b.append(lg);
+    b.append(document.createTextNode(x.name + ' 연결'));
+    const sub = el('b'); sub.id = 'srvSub-' + x.id; b.append(sub);
+    if (x.blocked) b.title = x.name + ' 로는 연결 · 서버 변경을 막아 두었습니다 (설정 › Custom Hostnames › 서버)';
+    b.onclick = () => connect(x.id);
+    box.append(b);
+  }
+  const g = $('#guideSrv'); g.innerHTML = '';
+  state.servers.filter((x) => !x.blocked).forEach((x, i) => { if (i) g.append(document.createTextNode(' ')); g.append(el('em', 'mb', x.name + ' 연결')); });
+}
+const zoneServers = (z) => [...new Set(hostNamesOf(z).map(hostOf).filter(Boolean).map(serverOf))];
+
+// 인증서 TXT 값이 아직 없음(소유 확인 1개뿐) + 등록한 지 10분 넘음
+const certWaitLong = (h) => h.ssl !== 'active' && (h.txt || []).length < 2 && !!h.created && Date.now() - Date.parse(h.created) > 10 * 60 * 1000;
+const SSL_WORD = { initializing: '준비', pending_validation: 'TXT 확인', pending_issuance: '발급 중', pending_deployment: '배포 중', active: 'Active' };
+// 이름 하나 — 칩 모양 · 글자
+function nameChip(n) {
+  if (n.pages) return { cls: 'chip', text: 'Pages' }; // 건드리지 않음
+  const h = hostOf(n);
+  if (n.switched) {
+    if (isActive(h)) return { cls: 'chip ok', text: '전환됨' };
+    if (hostWait(h)) return { cls: 'chip warn', text: '전환됨 · Hostname 확인 중' };
+    return { cls: 'chip bad', text: h ? '인증 전 전환' : 'Hostname 없음' };
+  }
+  if (isActive(h) || cnameFirst(h)) return { cls: 'chip warn', text: '전환 대기' };
+  if (hostWait(h)) return { cls: 'chip warn', text: 'Hostname 확인 중' };
+  if (h && certWaitLong(h)) return { cls: 'chip bad', text: '인증서 TXT 10분째 안 나옴' };
+  if (h) return { cls: 'chip warn', text: '인증 중 · ' + (SSL_WORD[h.ssl] || h.ssl || '?') };
+  const r = n.recs[0];
+  if (!r) return { cls: 'chip', text: '레코드 없음' }; // 빈 도메인 — 연결하면 CNAME 새로 만듦
+  return { cls: 'chip', text: r.type + ' ' + r.content + (n.recs.length > 1 ? ' +' + (n.recs.length - 1) : '') };
+}
+
+// 도메인 — none(대상 없음) · todo(미등록) · doing(진행 중) · done(완료) · check(확인 필요) · unknown
+// Custom Hostname 대상 이름 (Pages 제외) · Pages 이름
+const hostNamesOf = (z) => (z.hostNames || []).filter((n) => !n.pages);
+function zoneState(z) {
+  if (!z.hostNames) return z.error ? 'error' : 'unknown';
+  if (!z.hostNames.length) return 'none';
+  if (!hostNamesOf(z).length) return 'none'; // Pages 만 있는 도메인 — 대상 없음
+  return hostState(Object.assign({}, z, { hostNames: hostNamesOf(z) }));
+}
+function hostState(z) {
+  if (z.hostNames.some((n) => n.switched && !isActive(hostOf(n)) && !hostWait(hostOf(n)))) return 'check';
+  if (z.hostNames.every((n) => n.switched)) return 'done';
+  if (z.hostNames.some((n) => hostOf(n) || n.switched)) return 'doing';
+  return 'todo';
+}
+const ZSTATE = {
+  todo: { cls: 'chip', text: '미등록' },
+  doing: { cls: 'chip warn', text: '진행 중' },
+  done: { cls: 'chip ok', text: '완료' },
+  check: { cls: 'chip bad', text: '확인 필요' },
+  none: { cls: 'chip', text: '대상 없음' },
+};
+// 연결 버튼 대상 — 아직 안 끝났거나, 다른 서버로 가 있는 도메인
+// 끝난 이름에 인증 TXT 가 남아 있음 (연결 버튼을 누르면 지움)
+const leftTxt = (z) => hostNamesOf(z).some((n) => n.switched && isActive(hostOf(n)) && (n.txt || []).length);
+// 위 연결 버튼 = 도메인 전체 — 빠진 이름 등록 + 다른 서버에 가 있는 이름도 모두 이 서버로 (2026-11-28 사용자 결정)
+// 이름 하나씩은 펼친 줄의 서버 칸 + 적용. 자동 진행은 서버를 바꾸지 않는다
+const otherSrv = (z, srv) => hostNamesOf(z).filter((n) => { const h = hostOf(n); return h && serverOf(h) !== srv; });
+const canStep = (z, srv) => hostNamesOf(z).length > 0 &&
+  (['todo', 'doing', 'check'].includes(zoneState(z)) || (zoneState(z) === 'done' && leftTxt(z)) || (!!srv && otherSrv(z, srv).length > 0));
+const canRevert = (z) => !!z.hostNames && hostNamesOf(z).some((n) => n.switched || hostOf(n));
+const newHostCount = (zs) => zs.reduce((a, z) => a + hostNamesOf(z).filter((n) => !hostOf(n)).length, 0);
+// 펼친 줄에서 바꾼 서버 — 지금 서버와 같으면 뺀다
+const planOf = (z) => state.plan.get(z.id) || new Map();
+function setPlan(z, name, srv) {
+  const p = new Map(planOf(z));
+  const n = hostNamesOf(z).find((x) => x.name === name);
+  const h = n && hostOf(n);
+  if (!srv || (h && serverOf(h) === srv)) p.delete(name); else p.set(name, srv);
+  if (p.size) state.plan.set(z.id, p); else state.plan.delete(z.id);
+}
+
+// ── 탭 · 목록 ──────────────────────────────────────────────
+const FILTERS = [['all', '전체'], ['todo', '미등록'], ['doing', '진행 중'], ['done', '완료']];
+const passFilter = (z, f) => {
+  const s = zoneState(z);
+  if (f === 'todo') return s === 'todo';
+  if (f === 'doing') return s === 'doing' || s === 'check';
+  if (f === 'done') return s === 'done';
+  return true;
+};
+// 서버 필터 (2026-11-28) — 이름 하나라도 그 서버면 나옴(섞인 도메인은 양쪽에). none = 등록된 이름이 없는 도메인
+const passSrv = (z, k) => k === 'all' || (k === 'none' ? zoneServers(z).length === 0 : zoneServers(z).includes(k));
+function baseZones() {
+  return state.zones.filter((z) => {
+    if (query && z.name.toLowerCase().indexOf(query) === -1) return false;
+    if (state.tab === '__none__') return !z.group;
+    if (state.tab !== '__all__') return z.group === state.tab;
+    return true;
+  });
+}
+const visibleZones = () => sortZones(baseZones().filter((z) => passFilter(z, state.filter) && passSrv(z, state.srv)));
+
+// ── 정렬 ─────────────────────────────────────────────────
+// 머리글 클릭 — 오름차순 ↔ 내림차순. 빈 칸(— · ···)은 방향과 상관없이 맨 아래, 같으면 도메인 이름 순
+const STATE_RANK = { todo: 0, doing: 1, check: 2, done: 3, none: 4, error: 5, unknown: 6 };
+function sortKey(z, key) {
+  if (key === 'name') return [z.name];
+  if (key === 'names') return z.hostNames && z.hostNames.length ? [z.hostNames.length] : null; // 이름 개수
+  if (key === 'state') return [STATE_RANK[zoneState(z)]];
+  if (key === 'server') { const s = zoneServers(z); return s.length ? [s.map((x) => SERVER_WORD[x] || x).join(' · ')] : null; }
+  return null;
+}
+
+// ── 목록 한 줄 요약 (2026-11-28) ─────────────────────────
+// 이름 하나의 남은 일 — 끝난 이름 · Pages 는 null
+function nameTodo(n) {
+  if (n.pages) return null;
+  const h = hostOf(n);
+  if (n.switched) return isActive(h) ? null : hostWait(h) ? ['확인 중'] : ['확인 필요', 1];
+  if (isActive(h) || cnameFirst(h)) return ['전환 대기'];
+  if (hostWait(h)) return ['확인 중'];
+  if (h && certWaitLong(h)) return ['TXT 지연', 1];
+  if (h) return ['인증 중'];
+  return ['미등록'];
+}
+// 상태 칸 옆 — 'TXT 지연 3 · 인증 중 1' (미등록 도메인은 칩만)
+function zoneDetail(z) {
+  const s = zoneState(z);
+  if (!z.hostNames || s === 'todo' || s === 'none') return null;
+  const cnt = new Map(), bad = new Set();
+  for (const n of z.hostNames) {
+    const t = nameTodo(n);
+    if (!t) continue;
+    cnt.set(t[0], (cnt.get(t[0]) || 0) + 1);
+    if (t[1]) bad.add(t[0]);
+  }
+  if (s === 'done' && leftTxt(z)) cnt.set('인증 TXT 남음', hostNamesOf(z).filter((n) => (n.txt || []).length).length);
+  if (!cnt.size) return null;
+  const box = el('span', 'sdet');
+  [...cnt].forEach(([k, v], i) => {
+    if (i) box.append(document.createTextNode(' · '));
+    box.append(el('span', bad.has(k) ? 'bad' : null, k + ' ' + v));
+  });
+  return box;
+}
+// 이름 칸 — 앞 3개 + '외 N개'. 마우스를 올리면 이름마다 상태
+function namesCell(z) {
+  const td = el('td', 'nms');
+  if (!z.hostNames) { td.append(el('span', 'na', '···')); return td; }
+  const ns = z.hostNames.map((n) => n.name);
+  if (!ns.length) { td.append(el('span', 'na', '—')); return td; }
+  td.append(document.createTextNode(ns.slice(0, 3).join(' · ')));
+  if (ns.length > 3) td.append(el('span', 'more', ' 외 ' + (ns.length - 3) + '개'));
+  if (z.hostNames.every((n) => n.fresh)) td.append(el('span', 'more', ' (빈 도메인)'));
+  const miss = (z.pick || []).filter((p) => !ns.includes(p));
+  td.title = z.hostNames.map((n) => {
+    const h = hostOf(n);
+    return n.name + ' — ' + (n.pages ? 'Pages' : n.switched && isActive(h) ? SERVER_WORD[serverOf(h)] || serverOf(h) : nameChip(n).text);
+  }).concat(miss.map((p) => p + ' — 레코드 없음')).join('\n');
+  return td;
+}
+// 서버 칸 — 서버별 이름 개수 (서버A 12 · 서버B 8)
+function serversCell(z) {
+  const td = el('td');
+  const cnt = new Map();
+  for (const n of hostNamesOf(z)) { const h = hostOf(n); if (h) { const k = serverOf(h); cnt.set(k, (cnt.get(k) || 0) + 1); } }
+  if (!cnt.size) { td.append(el('span', 'na', '—')); return td; }
+  const box = el('span', 'srvs');
+  for (const [k, v] of [...cnt].sort((a, b) => b[1] - a[1])) {
+    const s = srvName(k); s.append(el('span', 'cnt', String(v)));
+    box.append(s);
+  }
+  td.append(box);
+  return td;
+}
+const cmp = (a, b) => (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), 'ko'));
+function sortZones(list) {
+  const { key, dir } = state.sort;
+  if (!key) return list;
+  const keyed = list.map((z) => ({ z, k: sortKey(z, key) }));
+  keyed.sort((a, b) => {
+    if (!a.k || !b.k) return (!a.k) - (!b.k) || cmp(a.z.name, b.z.name);
+    for (let i = 0; i < a.k.length; i++) { const c = cmp(a.k[i], b.k[i]); if (c) return c * dir; }
+    return cmp(a.z.name, b.z.name);
+  });
+  return keyed.map((x) => x.z);
+}
+function sortTh(cls, label, key) {
+  const on = state.sort.key === key;
+  const th = el('th', cls + ' sortable' + (on ? ' sorted' : ''));
+  th.append(document.createTextNode(label));
+  th.append(el('span', 'arr', on ? (state.sort.dir === 1 ? '▲' : '▼') : ''));
+  th.title = '눌러서 정렬 (오름차순 ↔ 내림차순)';
+  th.onclick = () => {
+    state.sort = on ? { key, dir: -state.sort.dir } : { key, dir: 1 };
+    render();
+  };
+  return th;
+}
+// 비용이 걸린 메뉴라 처음 · 탭 바꿀 때는 아무것도 체크하지 않는다 (위 칸 체크박스로 보이는 것 전체)
+function selectAllVisible() { state.selected = new Set(); }
+const selectedZones = () => state.zones.filter((z) => state.selected.has(z.id));
+
+// 필터 버튼 하나 — data-v="" 는 '전체' (너비 고정)
+function fbtn(g, v, label, n, on, click, logo) {
+  const b = el('button', on ? 'active' : '');
+  b.dataset.g = g; b.dataset.v = v;
+  if (logo) b.append(logo);
+  b.append(document.createTextNode(label), el('b', null, String(n)));
+  b.onclick = click;
+  return b;
+}
+function renderTabs() {
+  const box = $('#tabs'); box.innerHTML = '';
+  const add = (key, label, n) => box.append(fbtn('grp', key === '__all__' ? '' : key, label, n, state.tab === key,
+    () => { if (state.busy) return; state.tab = key; selectAllVisible(); renderAll(); }));
+  add('__all__', '전체', state.zones.length);
+  for (const g of state.groups.order) add(g, g, state.zones.filter((z) => z.group === g).length);
+  add('__none__', '미분류', state.zones.filter((z) => !z.group).length);
+}
+
+function renderFilter() {
+  const box = $('#sfilter'); box.innerHTML = '';
+  const base = baseZones();
+  // 개수는 다른 줄 필터를 건 상태에서 — 상태 버튼 = 지금 서버 필터 안에서, 서버 버튼 = 지금 상태 필터 안에서
+  for (const [key, label] of FILTERS) {
+    const b = fbtn('st', key === 'all' ? '' : key, label, base.filter((z) => passSrv(z, state.srv) && passFilter(z, key)).length, state.filter === key,
+      () => { state.filter = key; selectAllVisible(); render(); });
+    b.disabled = state.busy;
+    box.append(b);
+  }
+  renderSrvFilter(base);
+}
+
+// 서버 — 전체 · 설정의 서버들 · 없음 (서버가 섞인 도메인은 각 서버에 다 나옴)
+function renderSrvFilter(base) {
+  const box = $('#vfilter'); box.innerHTML = '';
+  const inState = base.filter((z) => passFilter(z, state.filter));
+  for (const [key, label] of [['all', '전체']].concat(Object.entries(SERVER_WORD), [['none', '없음']])) {
+    const b = fbtn('srv', key === 'all' ? '' : key, label, inState.filter((z) => passSrv(z, key)).length, state.srv === key,
+      () => { state.srv = key; selectAllVisible(); render(); }, SERVER_WORD[key] ? srvLogo(key) : null);
+    if (key === 'none') b.title = '등록된 이름(Custom Hostname)이 없는 도메인';
+    b.disabled = state.busy;
+    box.append(b);
+  }
+}
+
+// 맨 위 고정 도메인 — 설정의 순서대로, 어느 탭 · 필터에서도 (검색만 따름)
+const pinZones = () => state.pins.map((p) => state.zones.find((z) => z.name.toLowerCase() === p))
+  .filter((z) => z && (!query || z.name.toLowerCase().includes(query)));
+function render() {
+  const pinned = pinZones();
+  const listed = visibleZones();
+  const rows = pinned.concat(listed.filter((z) => !pinned.includes(z)));
+  $('#cntShown').textContent = listed.length.toLocaleString();
+  const view = $('#view'); view.innerHTML = '';
+  const card = el('div', 'card');
+  if (!rows.length) {
+    card.append(el('div', 'empty', state.zones.length ? '조건에 맞는 도메인이 없습니다.' : '불러오는 중…'));
+    view.append(card); renderPanel(); return;
+  }
+  const table = el('table');
+  const thead = el('thead'), hr = el('tr');
+  const all = el('input'); all.type = 'checkbox';
+  // 위 칸 체크 = 지금 탭 · 필터에 보이는 도메인째 (탭 밖의 고정 줄은 빼고)
+  all.checked = listed.length > 0 && listed.every((z) => state.selected.has(z.id));
+  all.onchange = () => { listed.forEach((z) => (all.checked ? state.selected.add(z.id) : state.selected.delete(z.id))); render(); };
+  const thc = el('th', 'c'); thc.style.width = '38px'; thc.append(all); hr.append(thc);
+  // 도메인 머리글 앞 ▸ — 보이는 도메인 전체 펼치기 / 다 펼쳐져 있으면 ▾ 전체 접기 (2026-11-28)
+  const thd = sortTh('', '도메인', 'name');
+  const canOpen = rows.filter((z) => z.hostNames && z.hostNames.length);
+  const allOpen = canOpen.length > 0 && canOpen.every((z) => state.open.has(z.id));
+  const ea = el('button', 'ghost tiny expbtn' + (allOpen ? ' on' : ''), allOpen ? '▾' : '▸');
+  ea.title = allOpen ? '전체 접기' : '전체 펼치기 — 보이는 도메인 ' + canOpen.length + '개';
+  ea.disabled = !canOpen.length;
+  ea.onclick = (e) => {
+    e.stopPropagation(); // 머리글 정렬과 따로
+    if (allOpen) canOpen.forEach((z) => state.open.delete(z.id)); else canOpen.forEach((z) => state.open.add(z.id));
+    render();
+  };
+  thd.prepend(ea);
+  hr.append(thd);
+  hr.append(sortTh('', '이름', 'names'));
+  hr.append(sortTh('', '서버', 'server'));
+  hr.append(sortTh('', '상태', 'state'));
+  hr.append(el('th', 'c col-exp', '인증서 만료'));
+  hr.append(el('th', 'c col-grp', '그룹'));
+  thead.append(hr); table.append(thead);
+
+  const tb = el('tbody');
+  for (const z of rows) {
+    const pin = pinned.includes(z);
+    const tr = el('tr', pin ? 'pin' : '');
+    const tdc = el('td', 'c');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = state.selected.has(z.id);
+    cb.onchange = () => { cb.checked ? state.selected.add(z.id) : state.selected.delete(z.id); renderPanel(); };
+    tdc.append(cb); tr.append(tdc);
+    const tdn = el('td');
+    // 이름 펼치기 — 이름마다 한 줄 (서버 · 상태 · 이름별 고르기)
+    const open = state.open.has(z.id);
+    const ex = el('button', 'ghost tiny expbtn' + (open ? ' on' : ''), open ? '▾' : '▸');
+    ex.title = open ? '이름 접기' : '이름 펼치기 — 이름마다 서버를 골라 등록 · 서버 변경';
+    ex.disabled = !z.hostNames || !z.hostNames.length;
+    ex.onclick = () => { open ? state.open.delete(z.id) : state.open.add(z.id); render(); };
+    tdn.append(ex, el('span', 'dname', z.name));
+    const pb = el('button', 'ghost tiny pickbtn' + (z.pick ? ' on' : ''), z.pick ? '이름 ' + z.pick.length + '개' : '이름 고르기');
+    pb.title = z.pick ? '연결할 이름: ' + z.pick.join(' · ') : '@ · www · m 대신 연결할 이름(서브도메인)을 고릅니다';
+    pb.disabled = state.watch.has(z.id); // 작업 중(busy)은 openPick 이 막는다 — 읽기 끝나고 표를 다시 안 그려도 눌리게
+    pb.onclick = () => openPick(z);
+    tdn.append(pb); tr.append(tdn);
+
+    // 한 줄 요약 — 이름 · 서버 · 상태 (이름마다는 ▸ 로 펼쳐서)
+    tr.append(namesCell(z), serversCell(z));
+    const tds = el('td');
+    const s = zoneState(z);
+    if (ZSTATE[s]) tds.append(el('span', ZSTATE[s].cls, ZSTATE[s].text));
+    else if (s === 'error') { const c = el('span', 'chip bad', '오류'); c.title = z.error; tds.append(c); }
+    else tds.append(el('span', 'na', '···'));
+    const det = zoneDetail(z); if (det) tds.append(det);
+    if (state.watch.has(z.id)) tds.append(el('span', 'na', ' ⟳'));
+    tr.append(tds);
+
+    const exp = (z.hostNames || []).map((n) => hostOf(n)).filter((h) => h && h.expires).map((h) => h.expires.slice(0, 10)).sort()[0];
+    tr.append(el('td', 'c exp col-exp', exp || '—'));
+    tr.append(el('td', 'c col-grp', z.group || '미분류'));
+    tb.append(tr);
+    if (open && z.hostNames) nameRows(z, pin).forEach((r) => tb.append(r));
+  }
+  table.append(tb); card.append(table); view.append(card);
+  renderPanel();
+}
+
+// 서버 고르기 — 서버 버튼 묶음 (셀렉트 박스 대신). cur = 지금 서버('' = 미등록), chosen = 고른 서버
+// 지금 서버를 다시 누르면 고른 것을 취소. 막은 서버는 지금 그 서버인 이름에만 보이고 막힘
+function srvSeg(cur, chosen, disabled, onPick) {
+  const box = el('span', 'seg');
+  const keys = Object.keys(SERVER_WORD).filter((k) => !BLOCKED_SRV.has(k) || k === cur);
+  for (const k of keys) {
+    const b = el('button', 'segb' + ((chosen || cur) === k ? ' on' : '') + (k === cur ? ' cur' : ''));
+    b.type = 'button';
+    const lg = srvLogo(k); if (lg) b.append(lg);
+    b.append(document.createTextNode(SERVER_WORD[k]));
+    b.title = k === cur ? '지금 서버' : (cur ? (SERVER_WORD[cur] || cur) + ' → ' + SERVER_WORD[k] : SERVER_WORD[k] + ' 로 등록');
+    b.disabled = disabled || BLOCKED_SRV.has(k);
+    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); onPick(chosen === k || k === cur ? '' : k); };
+    box.append(b);
+  }
+  return box;
+}
+
+// 펼친 도메인 — 이름마다 한 줄. 서버 칸에서 이름별로 서버를 고르고(지금 서버가 처음 값) '적용' 으로 바꾼다.
+// 아직 등록 안 한 이름은 서버를 고르면 그 서버로 등록 (2026-11-28 — 도메인째 서버를 바꿔서 서버가 섞인 도메인이 한쪽으로 다 바뀌던 것)
+function nameRows(z, pin) {
+  const out = [];
+  const plan = planOf(z);
+  const cls = 'sub' + (pin ? ' pinrec' : '');
+  const busy = state.busy || state.watch.has(z.id);
+
+  // 머리 줄 — 안내 + 적용 · 취소
+  const hr = el('tr', cls + ' subhead');
+  hr.append(el('td', 'c'));
+  const ht = el('td', 'subnote'); ht.colSpan = 6;
+  const bar = el('div', 'subbar');
+  bar.append(el('span', null, plan.size ? '바꿀 이름 ' + plan.size + '개' : '서버 칸에서 이름마다 서버를 고른 뒤 적용'));
+  if (plan.size) {
+    const go = el('button', 'tiny primary', '적용 ' + plan.size + '개');
+    go.disabled = busy;
+    go.onclick = () => applyPlan(z);
+    const no = el('button', 'tiny', '취소');
+    no.onclick = () => { state.plan.delete(z.id); render(); };
+    bar.append(go, no);
+  }
+  ht.append(bar); hr.append(ht); out.push(hr);
+
+  for (const n of z.hostNames) {
+    const h = hostOf(n);
+    const tr = el('tr', cls + (plan.has(n.name) ? ' planned' : ''));
+    tr.append(el('td', 'c'));
+    const tn = el('td', 'subname'); tn.append(el('span', 'sn', n.name)); tn.title = n.host; tr.append(tn);
+    // 칸은 위 줄과 같게 — 이름 칸: 레코드 · 서버 칸: 서버 고르기 · 상태 칸: 상태 칩
+    const rv = n.recs.length ? n.recs.map((r) => r.type + ' ' + r.content + (r.proxied ? ' (proxied)' : '')).join(', ') : '레코드 없음 — 연결하면 CNAME 새로 만듦';
+    const tr2 = el('td', 'subrec'); const rs = el('span', 'rv', rv); rs.title = rv; tr2.append(rs);
+    tr.append(tr2);
+
+    const tv = el('td', 'subsrv');
+    if (n.pages) tv.append(el('span', 'na', 'Pages'));
+    else {
+      const cur = h ? serverOf(h) : '';
+      tv.append(srvSeg(cur, plan.get(n.name) || '', busy, (k) => { setPlan(z, n.name, k); render(); }));
+      if (plan.has(n.name)) {
+        const t = el('span', 'planto', h ? '변경' : '등록');
+        t.title = h ? (SERVER_WORD[cur] || cur) + ' → ' + SERVER_WORD[plan.get(n.name)] : SERVER_WORD[plan.get(n.name)] + ' 로 새로 등록';
+        tv.append(t);
+      }
+    }
+    tr.append(tv);
+    const tst = el('td'); tst.append(nameTag(n)); tr.append(tst);
+    tr.append(el('td', 'c exp col-exp', h && h.expires ? h.expires.slice(0, 10) : '—'));
+    tr.append(el('td', 'c col-grp', ''));
+    out.push(tr);
+  }
+  return out;
+}
+
+// 펼친 줄에서 바꾼 서버 적용 — 서버마다 한 번씩: 없는 이름은 등록(add), 있는 이름은 서버 변경(move)
+async function applyPlan(z) {
+  const plan = planOf(z);
+  if (!plan.size || state.busy) return;
+  const rows = [], cnt = { new: 0, move: 0 }, bySrv = {};
+  for (const n of hostNamesOf(z)) {
+    const srv = plan.get(n.name);
+    if (!srv) continue;
+    const h = hostOf(n);
+    const b = bySrv[srv] || (bySrv[srv] = { add: [], move: [] });
+    if (h) { b.move.push(n.name); cnt.move++; rows.push([n.name, '서버 변경 ' + (SERVER_WORD[serverOf(h)] || serverOf(h)) + ' → ' + SERVER_WORD[srv], 'move']); }
+    else { b.add.push(n.name); cnt.new++; rows.push([n.name, '새로 등록 — ' + SERVER_WORD[srv], 'new']); }
+  }
+  const keep = hostNamesOf(z).length - rows.length;
+  const used = usedCount();
+  const ok = await ask({
+    title: [document.createTextNode(z.name + ' — 이름별 서버')],
+    srv: 'apply', yes: '적용',
+    sum: [['새로 등록', cnt.new + '개'], ['서버 변경', cnt.move + '개'], ['그대로', keep + '개']],
+    zones: [{ name: z.name, rows }],
+    steps: [
+      '고른 이름만 바꿉니다. 나머지 이름은 그대로',
+      '서버 변경 — Custom origin 만 바꿈 (CNAME · 인증서는 그대로, 바로 그 서버로 감)',
+      '새로 등록 — ' + state.saasZone + ' 에 Custom Hostname 등록 → 인증 TXT → Active 되면 CNAME ' + state.target + ' 전환. 화면을 열어 두면 ' + POLL_SEC + '초마다 자동 진행',
+    ],
+    from: used, to: used + cnt.new, noCost: !cnt.new,
+  });
+  if (!ok) return;
+  clog(z.name, '── 이름별 서버 적용 — ' + rows.map((r) => r[0] + ' ' + r[1]).join(' · '));
+  const out = [];
+  for (const [srv, b] of Object.entries(bySrv)) {
+    out.push(...await runZones('/api/hostnames/step', [z], SERVER_WORD[srv] + ' 적용 중…', true, srv, () => b));
+  }
+  state.plan.delete(z.id);
+  if (autoLeft(z)) state.watch.set(z.id, null);
+  const sum = (k) => out.reduce((a, r) => a + (r[k] || 0), 0);
+  const fails = failLines(out);
+  setResult(z.name + ' — Hostname ' + sum('created') + '개 등록 · 서버 변경 ' + sum('moved') + '개' + (fails.length ? ' · 실패 ' + fails.length + '건' : ''), fails.length ? 'bad' : '');
+  if (fails.length) alert(fails.length + '건 실패\n\n' + fails.slice(0, 20).join('\n'));
+  render();
+  schedule();
+}
+
+// 이름 하나 — 상태 칩 (마우스를 올리면 레코드 · Hostname 상태)
+function nameTag(n) {
+  const c = nameChip(n);
+  const h = hostOf(n);
+  // 전환 끝 — '전환됨' 대신 '완료' (서버는 옆 서버 칸에)
+  // 아직 등록 안 한 이름 — 레코드는 옆 이름 칸에 있으니 '미등록'
+  const chip = !n.pages && n.switched && isActive(h) ? el('span', 'chip ok', '완료')
+    : !n.pages && !n.switched && !h ? el('span', 'chip', '미등록') : el('span', c.cls, c.text);
+  chip.title = n.host + '\n레코드: ' + (n.recs.length ? n.recs.map((r) => r.type + ' ' + r.content + (r.proxied ? ' (proxied)' : '')).join(', ') : '없음 (연결하면 CNAME 새로 만듦)') +
+    (h ? '\nHostname: ' + h.status + ' · 인증서: ' + h.ssl + (h.errors.length ? '\n' + h.errors.join('\n') : '') : '\nHostname: 없음');
+  return chip;
+}
+
+// ── 이름 고르기 ───────────────────────────────────────────
+const pick = { z: null, names: [], checked: new Set(), plan: new Map() }; // plan: 이름 → 바꿀 서버 (저장할 때 적용)
+const hostIn = (z, name) => state.hosts[name === '@' ? z.name.toLowerCase() : (name + '.' + z.name).toLowerCase()] || null;
+async function openPick(z) {
+  if (state.busy) return;
+  pick.z = z; pick.names = []; pick.checked = new Set(); pick.plan = new Map();
+  $('#pickTitle').textContent = z.name + ' — 연결할 이름';
+  $('#pickQ').value = '';
+  $('#pickList').innerHTML = ''; $('#pickList').append(el('div', 'pick-row off', '레코드 읽는 중…'));
+  $('#pickCnt').textContent = '';
+  $('#pickOvl').classList.remove('hide');
+  try {
+    const d = await post('/api/hostnames/pick', { read: true, zone: { id: z.id, name: z.name } });
+    if (pick.z !== z) return;
+    pick.names = d.names;
+    const cur = d.pick || state.names; // 안 골랐으면 지금 쓰는 @ · www · m 을 체크해 둔다
+    for (const n of d.names) if (cur.includes(n.name)) pick.checked.add(n.name);
+    renderPick();
+  } catch (e) {
+    $('#pickList').innerHTML = ''; $('#pickList').append(el('div', 'pick-row off', '읽기 실패 — ' + e.message));
+  }
+}
+function renderPick() {
+  const q = $('#pickQ').value.trim().toLowerCase();
+  const box = $('#pickList'); box.innerHTML = '';
+  const rows = pick.names.filter((n) => !q || n.name.includes(q));
+  if (!rows.length) box.append(el('div', 'pick-row off', pick.names.length ? '검색 결과 없음' : 'A · AAAA · CNAME 레코드가 없습니다'));
+  for (const n of rows) {
+    const off = (n.redirect || n.pages) && !pick.checked.has(n.name);
+    const row = el('label', 'pick-row' + (off ? ' off' : ''));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = pick.checked.has(n.name); cb.disabled = off;
+    cb.onchange = () => { if (cb.checked) pick.checked.add(n.name); else { pick.checked.delete(n.name); pick.plan.delete(n.name); } renderPick(); };
+    row.append(cb, el('span', 'pnm', n.name), el('span', 'prc', n.recs.join(', ')));
+    if (n.switched) row.append(el('span', 'chip ok', '연결됨'));
+    else if (n.redirect) row.append(el('span', 'chip', 'Bulk Redirects용'));
+    else if (n.pages) row.append(el('span', 'chip', 'Pages'));
+    // 서버 — 지금 서버가 켜진 버튼. 체크한 이름만 바꿀 수 있음, 저장할 때 적용
+    if (!n.redirect && !n.pages) {
+      const h = hostIn(pick.z, n.name);
+      const cur = h ? serverOf(h) : '';
+      const ps = el('span', 'psrv');
+      ps.onclick = (e) => e.preventDefault(); // 줄 전체가 체크 영역(label) — 서버 쪽(버튼 사이 · '변경' 글자)을 눌러도 체크가 풀리지 않게
+      ps.append(srvSeg(cur, pick.plan.get(n.name) || '', !pick.checked.has(n.name), (k) => {
+        if (k) pick.plan.set(n.name, k); else pick.plan.delete(n.name);
+        renderPick();
+      }));
+      if (pick.plan.has(n.name)) ps.append(el('span', 'planto', cur ? '변경' : '등록'));
+      row.append(ps);
+    }
+    box.append(row);
+  }
+  pickCount();
+}
+function pickCount() {
+  const n = pick.checked.size;
+  $('#pickCnt').textContent = (n ? n + '개 선택 · Custom Hostname ' + n + '개' : '선택 없음 → @ · www · m') +
+    (pick.plan.size ? ' · 서버 바꿀 이름 ' + pick.plan.size + '개' : '');
+  $('#pickSave').textContent = pick.plan.size ? '저장 · 서버 적용' : '저장';
+}
+function closePick() { pick.z = null; $('#pickOvl').classList.add('hide'); }
+async function savePick(names) {
+  const z = pick.z;
+  if (!z) return;
+  // 연결돼 있던 이름을 빼면 이 화면에서 더는 관리하지 않는다 (Custom Hostname · CNAME 은 그대로 남음)
+  const keepList = names.length ? names : state.names;
+  const dropped = hostNamesOf(z).filter((n) => (n.switched || hostOf(n)) && !keepList.includes(n.name));
+  if (dropped.length && !(await ask({
+    title: [document.createTextNode('연결된 이름 빼기 — ' + z.name)],
+    srv: 'off', yes: '빼고 저장',
+    sum: [['빼는 이름', dropped.length + '개'], ['남는 이름', (names.length ? names.length : '@ · www · m') + (names.length ? '개' : '')]],
+    zones: [{ name: z.name, rows: dropped.map((n) => [n.name, '이 화면에서 관리 안 함 — 연결은 그대로 남음', 'del']) }],
+    steps: [
+      '뺀 이름의 Custom Hostname · CNAME 은 지워지지 않고 그대로 남습니다 (사이트는 계속 열림)',
+      '이 화면의 연결 · 되돌리기 · 자동 진행 대상에서만 빠집니다',
+      '완전히 정리하려면 빼기 전에 그 도메인을 되돌리기 하세요',
+    ],
+    noCost: true,
+  }))) return;
+  $('#pickSave').disabled = true;
+  try {
+    const d = await post('/api/hostnames/pick', { zone: { id: z.id, name: z.name }, names });
+    z.pick = d.pick; z.hostNames = d.hostNames; z.error = null; z.stale = false;
+    delete con.last[z.id];
+    clog(z.name, '연결할 이름 — ' + (d.pick ? d.pick.join(' · ') : '@ · www · m (기본)'));
+    const plan = [...pick.plan].filter(([nm]) => hostNamesOf(z).some((x) => x.name === nm));
+    closePick(); render();
+    if (plan.length) { state.plan.set(z.id, new Map(plan)); render(); await applyPlan(z); }
+  } catch (e) {
+    alert('저장 실패: ' + e.message);
+  } finally { $('#pickSave').disabled = false; }
+}
+$('#pickQ').oninput = renderPick;
+$('#pickCancel').onclick = closePick;
+$('#pickSave').onclick = () => savePick([...pick.checked]);
+$('#pickOvl').onclick = (e) => { if (e.target === $('#pickOvl')) closePick(); };
+
+const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\.00$/, '');
+const usedCount = () => Object.keys(state.hosts).length;
+
+// 원화 — 만 원 단위
+const won = (usd) => (state.fx ? ' (약 ' + Math.round((usd * state.fx.rate) / 10000).toLocaleString() + '만 원)' : '');
+// 원화 — 원 단위 (10원 반올림)
+const wonExact = (usd) => (state.fx ? ' (약 ' + (Math.round((usd * state.fx.rate) / 10) * 10).toLocaleString() + '원)' : '');
+// 현재 요금 — Custom Hostname 100개까지 무료, 넘은 개수 × $0.10
+function renderCost() {
+  const used = usedCount(), over = Math.max(0, used - state.free), fee = over * state.price;
+  const box = $('#cost'); box.innerHTML = '';
+  box.append(el('h3', null, '현재 요금'));
+  const big = el('div', 'cbig', String(used));
+  big.append(el('small', null, '/ ' + state.free + '개 사용'));
+  const bar = el('div', 'cbar' + (over ? ' over' : ''));
+  const fill = el('i'); fill.style.width = Math.min(100, state.free ? (used / state.free) * 100 : 100) + '%';
+  bar.append(fill);
+  const line = el('div', 'cline' + (over ? ' over' : ''));
+  line.append(document.createTextNode('월 '), el('b', null, money(fee)));
+  line.append(document.createTextNode(over ? ' · 넘은 ' + over + '개' + wonExact(fee) : ' · ' + state.free + '개까지 무료'));
+  box.append(big, bar, line, el('div', 'cnote', '넘으면 1개당 월 ' + money(state.price)));
+}
+
+function renderWhy() {
+  // Pro 로 올려야 할 도메인 = 목록에서 Free 플랜인 것 (SaaS 존 제외)
+  const n = state.zones.filter((z) => /free/i.test(z.plan || '')).length;
+  const m = n * state.pro.monthly, a = n * state.pro.annual;
+  // 붉은 줄 — [텍스트 | {amt}] 조각
+  const alarm = ['도메인마다 Pro: ' + n + '개 × $' + state.pro.monthly + ' = ', { amt: '월 ' + money(m) + won(m) },
+    ' · 연 결제 ', { amt: '월 ' + money(a) + won(a) }];
+  const problem = [
+    '접속하는 통신망에 따라 Free 플랜 사이트가 먼 해외 데이터센터로 연결 → 느림',
+    'DNS only 는 빠르지만 서버 IP 노출 · 캐시 · WAF 없음',
+    alarm,
+  ];
+  const fix = [
+    'Pro 존(' + state.saasZone + ')에 Custom Hostname 으로 연결 → 프록시 켠 채 빠름',
+    '손으로는 도메인당 14번 작업 → 여기선 연결 버튼 한 번',
+  ];
+  const list = (rows) => {
+    const ul = el('ul');
+    for (const t of rows) {
+      if (!Array.isArray(t)) { ul.append(el('li', null, t)); continue; }
+      const li = el('li', 'alarm');
+      for (const part of t) li.append(typeof part === 'string' ? document.createTextNode(part) : el('span', 'amt', part.amt));
+      ul.append(li);
+    }
+    return ul;
+  };
+  const box = $('#why'); box.innerHTML = '';
+  box.append(el('h3', null, '왜 Custom Hostnames'));
+  const dl = el('dl', 'kv');
+  const dd1 = el('dd'), dd2 = el('dd');
+  dd1.append(list(problem)); dd2.append(list(fix));
+  dl.append(el('dt', null, '문제'), dd1, el('dt', null, '해결'), dd2);
+  box.append(dl);
+  if (state.fx) box.append(el('div', 'cnote', '환율 ' + state.fx.rate.toLocaleString() + '원 (' + state.fx.date + ' ' + '일월화수목금토'[new Date(state.fx.date + 'T00:00:00Z').getUTCDay()] + ')'));
+}
+
+function renderConn() {
+  const c = $('#conn'); c.innerHTML = '';
+  const g = el('div', 'conn');
+  // 한 줄 = [이름, 값, 덧붙임]
+  const row = (k, v, extra, srvKey) => {
+    const a = el('span', 'k'), b = el('span', 'v');
+    const lg = srvKey ? srvLogo(srvKey) : null; if (lg) a.append(lg);
+    a.append(document.createTextNode(k));
+    b.append(el('b', null, v));
+    (extra || []).forEach((n) => b.append(typeof n === 'string' ? el('span', 'k2', n) : n));
+    g.append(a, b);
+  };
+  // 서버 종류 — 짧게, 원래 이름은 마우스를 올리면
+  const kind = (t, full) => { const s = el('span', 'k2', t); s.title = full; return s; };
+  const plan = (state.saasPlan || '').replace(/\s*plan$/i, '');
+  row((plan || 'SaaS') + ' 존', state.saasZone);
+  row('CNAME 대상', state.target);
+  g.append(el('span', 'csub', '서버'));
+  const fb = state.fallback;
+  const fbChip = fb ? el('span', fb.status === 'active' ? 'chip ok' : 'chip warn', fb.status === 'active' ? 'Active' : fb.status) : el('span', 'chip bad', '없음');
+  for (const x of state.servers) {
+    const extra = x.fallback ? [kind('기본', 'Fallback origin — Custom origin 이 없는 이름은 여기로'), fbChip] : [kind('지정', 'Custom origin')];
+    if (x.blocked) extra.push(el('span', 'chip', '연결 막음'));
+    row(x.name, x.origin, extra, x.id);
+  }
+  c.append(g);
+}
+
+function renderPanel() {
+  renderFilter();
+  renderCost();
+  $('#cntTotal').textContent = state.zones.length.toLocaleString();
+  const used = usedCount();
+  const sel = selectedZones();
+  $('#cntSel').textContent = sel.length.toLocaleString();
+  const to = {};
+  for (const k of Object.keys(SERVER_WORD)) to[k] = sel.filter((z) => canStep(z, k));
+  const toRevert = sel.filter(canRevert);
+  const add = newHostCount(sel.filter((z) => Object.keys(SERVER_WORD).some((k) => canStep(z, k))));
+
+  const u = $('#usage'); u.innerHTML = '';
+  u.append(document.createTextNode('Custom Hostname '), el('b', null, String(used)), document.createTextNode(' / ' + state.free + ' 무료'));
+  if (used > state.free) u.append(el('span', 'over', ' · 넘은 ' + (used - state.free) + '개 × ' + money(state.price) + ' = 월 ' + money((used - state.free) * state.price)));
+  if (add) {
+    const after = used + add;
+    u.append(el('span', after > state.free ? 'over' : null, ' · 체크한 도메인을 바꾸면 +' + add + '개 → ' + after + ' / ' + state.free +
+      (after > state.free ? ' · 예상 월 ' + money((after - state.free) * state.price) : '')));
+  }
+
+  // 버튼 옆 숫자 = 바뀔 도메인 수 (마우스를 올리면 새로 등록할 Hostname 수)
+  for (const x of state.servers) {
+    const list = to[x.id] || [], sub = $('#srvSub-' + x.id), btn = $('#btnSrv-' + x.id);
+    if (!sub || !btn) continue;
+    sub.textContent = String(list.length);
+    if (!x.blocked) btn.title = '체크한 도메인 중 ' + list.length + '개 · 새 Hostname +' + newHostCount(list);
+    btn.disabled = x.blocked || state.busy || !list.length; // 막은 서버는 버튼만 보이게
+  }
+  $('#revertSub').textContent = String(toRevert.length);
+  $('#btnRevert').disabled = state.busy || !toRevert.length;
+  $('#btnReload').disabled = state.busy;
+  renderAuto();
+}
+
+function renderAll() { renderTabs(); render(); }
+// 제목 줄 오른쪽 — 읽는 동안만 콘솔 모양, 다 읽으면 '조회 hh:mm' (전체 날짜는 마우스를 올리면)
+function setFresh(text, busy) { const f = $('#freshness'); f.textContent = text; f.classList.toggle('busy', !!busy && !!text); f.title = ''; }
+function stamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  setFresh('조회 ' + p(d.getHours()) + ':' + p(d.getMinutes()));
+  $('#freshness').title = d.toLocaleString();
+}
+// 연결 · 되돌리기 · 자동 진행 결과 — 설명 아래 한 줄
+function setResult(text, cls) { const r = $('#rstat'); r.textContent = text || ''; r.className = 'rstat' + (cls ? ' ' + cls : '') + (text ? '' : ' hide'); }
+function notice(text, amber) {
+  const n = $('#notice');
+  if (!text) { n.className = 'notice hide'; return; }
+  n.className = 'notice' + (amber ? ' amber' : ''); n.textContent = text;
+}
+
+function showOverlay(title, done, all) {
+  $('#ovlTitle').textContent = title;
+  const pct = all ? Math.round((done / all) * 100) : 0;
+  $('#ovlFill').style.width = pct + '%';
+  $('#ovlSub').innerHTML = '<span>' + done + ' / ' + all + ' 도메인</span><span>' + pct + '%</span>';
+  $('#ovl').classList.remove('hide');
+}
+function hideOverlay() { $('#ovl').classList.add('hide'); $('#ovlFill').style.width = '0'; }
+let barBase = 0; // 처음 열 때는 목록 받기가 앞부분을 차지
+function progress(done, total) {
+  const p = $('#prog');
+  if (total == null) {
+    p.firstElementChild.style.width = '100%';
+    setTimeout(() => { if (!state.busy) { p.classList.add('hide'); p.firstElementChild.style.width = '0'; } }, 450);
+    return;
+  }
+  p.classList.remove('hide');
+  p.firstElementChild.style.width = Math.round(barBase + (100 - barBase) * (done / Math.max(total, 1))) + '%';
+}
+// 다 받으면 뼈대를 빼고 실제 화면을 부드럽게
+function reveal() {
+  if (!document.body.classList.contains('loading')) return;
+  const c = $('#content');
+  c.classList.add('fadein');
+  document.body.classList.remove('loading');
+  void c.offsetWidth; // 투명한 상태를 한 번 그리게 한 뒤 바로 풀어서 부드럽게 — requestAnimationFrame 은 탭이 뒤에 있으면 멈춰서 화면이 안 보인 채 남을 수 있다
+  c.classList.remove('fadein');
+  setTimeout(() => { c.style.transition = 'none'; }, 400); // 화면이 그려지지 않는 상태(숨은 탭 등)에서도 투명하게 남지 않게 — 효과를 끊으면 바로 보임
+}
+
+// ── 진행 로그 (오른쪽 콘솔) ──────────────────────────────
+// 화면에만 둔다 (새로고침하면 지워짐). 최근 500줄
+const con = { lines: 0, min: false, last: {} }; // last: 도메인 id → 마지막으로 찍은 이름별 상태
+const hm = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); };
+function clog(zone, text, cls) {
+  const box = $('#console');
+  box.classList.remove('hide'); document.body.classList.add('con-open');
+  const body = $('#conBody');
+  const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  const line = el('div', 'con-line' + (cls ? ' ' + cls : ''));
+  line.append(el('span', 't', hm() + '  '));
+  if (zone) line.append(el('span', 'z', zone + '  '));
+  line.append(document.createTextNode(text));
+  body.append(line);
+  if (++con.lines > 500) { body.firstElementChild.remove(); con.lines--; }
+  if (atEnd) body.scrollTop = body.scrollHeight;
+}
+const evClass = (t) => (/^오류/.test(t) ? 'err' : /CNAME 전환 완료|TXT \d+개 삭제/.test(t) ? 'ok' : /분째 안 나옴|^Cloudflare/.test(t) ? 'warn' : /기다리는 중/.test(t) ? 'dim' : '');
+// 이름별 상태 한 줄 — 바뀌었을 때만 찍는다
+function zoneLine(z) {
+  if (!z.hostNames || !z.hostNames.length) return null;
+  return z.hostNames.map((n) => n.name + ' ' + nameChip(n).text).join(' · ');
+}
+function logZoneChange(z) {
+  const t = zoneLine(z);
+  if (!t || con.last[z.id] === t) return false;
+  con.last[z.id] = t;
+  const s = zoneState(z);
+  clog(z.name, t + (s === 'done' ? '  — 완료' : ''), s === 'done' ? 'ok' : s === 'check' ? 'err' : '');
+  // Cloudflare 안내 — 같은 문구는 한 줄로 묶고 어느 이름인지 붙인다
+  const byErr = new Map();
+  for (const n of z.hostNames) {
+    const h = hostOf(n);
+    if (!h || isActive(h)) continue;
+    for (const e of h.errors || []) { if (!byErr.has(e)) byErr.set(e, []); byErr.get(e).push(n.name); }
+  }
+  for (const [e, ns] of byErr) clog(z.name, 'Cloudflare: ' + e + ' — ' + ns.join(' · '), 'warn');
+  return true;
+}
+function renderConsole() {
+  const run = state.busy || state.watch.size > 0;
+  $('#conDot').className = 'con-dot' + (run ? ' run' : '');
+  const left = Math.max(0, Math.round((state.nextAt - Date.now()) / 1000));
+  $('#conState').textContent = state.busy ? '작업 중…' : state.watch.size ? '자동 진행 · 다음 확인 ' + left + '초' : '멈춤';
+  $('#console').classList.toggle('min', con.min);
+  document.body.classList.toggle('con-min', con.min);
+  $('#conToggle').textContent = con.min ? '◂' : '▸';
+}
+$('#conToggle').onclick = () => { con.min = !con.min; renderConsole(); };
+$('#conClear').onclick = () => { $('#conBody').innerHTML = ''; con.lines = 0; };
+setInterval(() => { if (!$('#console').classList.contains('hide')) renderConsole(); }, 1000);
+
+// ── 불러오기 ──────────────────────────────────────────────
+const setHosts = (list) => { state.hosts = {}; for (const h of list || []) state.hosts[h.hostname] = h; };
+
+async function load() {
+  try {
+    const d = await api('/api/hostnames');
+    if (d.unset) { notice(d.message, true); setFresh(''); progress(); reveal(); return; }
+    state.zones = d.zones; state.groups = d.groups || { order: [], map: {} };
+    state.saasZone = d.saasZone; state.target = d.target; state.origins = d.origins; state.saasPlan = d.saasPlan || '';
+    setServers(d.servers || []);
+    state.pro = d.pro || state.pro; state.fx = d.fx || null;
+    state.fallback = d.fallback; state.free = d.free; state.price = d.price; state.names = d.names;
+    state.perCall = d.maxZonesPerCall || 2;
+    state.pins = d.pins || [];
+    setHosts(d.hosts);
+    if (d.hostError) {
+      notice('Custom Hostname 목록을 읽지 못했습니다 — ' + d.hostError +
+        (/10000|403|Authentication|permission|not authorized/i.test(d.hostError) ? ' · 도메인 토큰에 Zone · SSL and Certificates · Edit 권한을 추가하세요.' : ''));
+    }
+    renderWhy(); renderConn();
+    selectAllVisible(); renderAll();
+    barBase = 35; $('#prog').firstElementChild.style.width = '35%';
+    reveal();
+    setFresh('레코드 읽는 중', true);
+    await fillRecords(false);
+    barBase = 0; progress();
+    stamp();
+    // 자동 진행은 연결 버튼을 눌렀을 때만 (2026-11-27). 열기만 해서는 이어서 진행하지 않는다 — 체크하고 연결하면 이어서
+    const pending = state.zones.filter((z) => ['doing', 'check'].includes(zoneState(z))).length;
+    if (pending) setResult('진행 중인 도메인 ' + pending + '개 — 체크하고 연결하면 이어서 진행');
+  } catch (e) {
+    notice('불러오기 실패: ' + e.message); setFresh(''); progress(); reveal();
+  }
+}
+
+// 도메인별 @ · www · m 레코드 읽기 — 8개씩. 무료 Workers 는 요청 한 번에 Cloudflare 호출 50번까지 —
+// 레코드 100개 넘는 존(여러 페이지) · 429 재시도까지 더하면 20개씩은 넘친다 (2026-11-27 Too many subrequests)
+const REC_CHUNK = 8;
+async function fillRecords(force) {
+  const zs = state.zones.filter((z) => force || z.stale || !z.hostNames);
+  if (!zs.length) return;
+  state.busy = true; renderPanel();
+  let done = 0;
+  try {
+    for (let i = 0; i < zs.length; i += REC_CHUNK) {
+      const slice = zs.slice(i, i + REC_CHUNK);
+      setFresh('레코드 읽는 중 ' + done + ' / ' + zs.length, true);
+      progress(done, zs.length);
+      const d = await post('/api/hostnames/records', { zones: slice.map((z) => ({ id: z.id, name: z.name })) });
+      for (const z of slice) {
+        const r = d.records[z.id];
+        if (!r) continue;
+        if (r.error) { z.error = r.error; } else { z.hostNames = r.hostNames; z.error = null; z.stale = false; }
+      }
+      done += slice.length;
+      render();
+    }
+  } catch (e) {
+    alert('레코드 읽기 실패: ' + e.message);
+  } finally {
+    state.busy = false; progress(); renderPanel();
+    stamp();
+  }
+}
+
+// ── 바꾸기 · 되돌리기 ─────────────────────────────────────
+// step 결과 → 화면 상태
+function applyStep(r) {
+  const z = state.zones.find((x) => x.id === r.zoneId);
+  if (!z) return;
+  if (r.fatal) { z.error = r.fatal; return; }
+  z.hostNames = r.names.map((n) => ({ name: n.name, host: n.host, recs: n.recs, switched: n.switched, txt: n.txt, fresh: !!n.fresh }));
+  for (const n of r.names) if (n.hostInfo) state.hosts[n.host] = n.hostInfo;
+  z.lastErrors = r.errors;
+}
+
+// 도메인 perCall 개씩. overlay = 진행 창 띄우기 (자동 진행 중에는 조용히). server = 서버 키 | null(그대로)
+// extra(z) = 도메인마다 덧붙일 것 ({ add, move } — step 만)
+async function runZones(path, zones, title, overlay, server, extra) {
+  const list = zones.map((z) => Object.assign({ id: z.id, name: z.name }, extra ? extra(z) : {}));
+  const out = [];
+  state.busy = true; renderPanel();
+  if (overlay) showOverlay(title, 0, list.length);
+  try {
+    for (let i = 0; i < list.length; i += state.perCall) {
+      const slice = list.slice(i, i + state.perCall);
+      let d = await post(path, { zones: slice, server: server || null });
+      // 서버가 호출 한도(요청당 50번)로 중간에 끊었으면(more) 같은 도메인을 바로 이어서 — 최대 10번
+      for (let k = 0; k < 10 && d.result.some((r) => r.more); k++) {
+        if (path.endsWith('/step')) d.result.forEach(applyStep);
+        for (const r of d.result) logResult(path, r);
+        render();
+        const again = slice.filter((z) => d.result.some((r) => r.more && r.zoneId === z.id));
+        d = await post(path, { zones: again, server: server || null });
+      }
+      out.push(...d.result);
+      if (overlay) showOverlay(title, Math.min(i + slice.length, list.length), list.length);
+      if (path.endsWith('/step')) d.result.forEach(applyStep);
+      for (const r of d.result) logResult(path, r);
+      render();
+    }
+  } catch (e) {
+    out.push({ zone: '(요청)', fatal: e.message });
+    clog('', '요청 실패 — ' + e.message, 'err');
+  } finally {
+    state.busy = false; if (overlay) hideOverlay(); renderPanel();
+  }
+  return out;
+}
+
+function logResult(path, r) {
+  if (r.fatal) { clog(r.zone, '오류 — ' + r.fatal, 'err'); return; }
+  if (path.endsWith('/step')) {
+    for (const t of r.events || []) clog(r.zone, t, evClass(t));
+    const z = state.zones.find((x) => x.id === r.zoneId);
+    if (z) logZoneChange(z);
+    return;
+  }
+  const parts = [];
+  if (r.restored) parts.push('레코드 복구 ' + r.restored + '개');
+  if (r.removed) parts.push('Hostname 삭제 ' + r.removed + '개');
+  if (r.txtRemoved) parts.push('TXT 삭제 ' + r.txtRemoved + '개');
+  clog(r.zone, '되돌리기 — ' + (parts.join(' · ') || '바꿀 것 없음'), parts.length ? 'ok' : 'dim');
+  for (const t of r.skipped || []) clog(r.zone, '건너뜀 — ' + t, 'warn');
+  for (const t of r.errors || []) clog(r.zone, '오류 — ' + t, 'err');
+  delete con.last[r.zoneId];
+}
+
+const failLines = (out) => out.flatMap((r) => (r.fatal ? [r.zone + ' — ' + r.fatal] : (r.errors || []).map((e) => r.zone + ' — ' + e)));
+
+// ── 확인 창 ───────────────────────────────────────────────
+// o: { title(노드들), srv(서버 키 | 'apply' | 'off'), sum: [[이름, 값]], zones: [{ name, rows: [[이름, 할 일, cls]] }], steps: [], from, to, yes, noCost }
+const fee = (count) => Math.max(0, count - state.free) * state.price;
+function ask(o) {
+  $('#askTitle').innerHTML = '';
+  $('#askTitle').append(...o.title);
+  const sum = $('#askSum'); sum.innerHTML = '';
+  for (const [k, v] of o.sum) { const d = el('div'); d.append(el('div', 'k', k), el('div', 'v', String(v))); sum.append(d); }
+  const list = $('#askList'); list.innerHTML = '';
+  for (const z of o.zones) {
+    const box = el('div', 'ask-zone');
+    box.append(el('div', 'zn', z.name));
+    const g = el('div', 'ask-names');
+    for (const [nm, what, cls] of z.rows) g.append(el('span', 'nm', nm), el('span', 'td ' + cls, what));
+    box.append(g); list.append(box);
+  }
+  $('#askSteps').innerHTML = o.steps.map((t, i) => (i + 1) + '. ' + t).join('<br>');
+  // 비용 — Custom Hostname 개수 · 월 요금 (지금 → 뒤)
+  const cost = $('#askCost'); cost.innerHTML = '';
+  cost.className = 'ask-cost' + (o.to > state.free ? ' over' : '') + (o.noCost ? ' hide' : '');
+  const c1 = el('div'), c2 = el('div');
+  const v1 = el('div', 'v', o.from + ' → ' + o.to + '개'); v1.append(el('small', null, '/ ' + state.free + '개 무료'));
+  c1.append(el('div', 'k', 'Custom Hostname'), v1);
+  const v2 = el('div', 'v', money(fee(o.from)) + ' → ' + money(fee(o.to)));
+  v2.append(el('small', null, o.to > state.free ? '초과 ' + (o.to - state.free) + '개 × ' + money(state.price) + wonExact(fee(o.to)) : '무료'));
+  c2.append(el('div', 'k', '월 요금'), v2);
+  cost.append(c1, c2);
+  $('#askYes').textContent = o.yes;
+  $('#askYes').className = 'go bg-' + o.srv;
+  $('#askYes').style.background = SERVER_WORD[o.srv] ? srvColor(o.srv) : '';
+  $('#askOvl').classList.remove('hide');
+  $('#askList').scrollTop = 0;
+  return new Promise((done) => {
+    const end = (v) => { $('#askOvl').classList.add('hide'); document.removeEventListener('keydown', key); done(v); };
+    const key = (e) => { if (e.key === 'Escape') end(false); };
+    document.addEventListener('keydown', key);
+    $('#askYes').onclick = () => end(true);
+    $('#askNo').onclick = () => end(false);
+    $('#askOvl').onclick = (e) => { if (e.target === $('#askOvl')) end(false); };
+  });
+}
+const srvTag = (srv) => { const t = el('span', 'srv', SERVER_WORD[srv]); t.style.background = srvColor(srv); return t; };
+
+async function connect(srv) {
+  if (BLOCKED_SRV.has(srv)) return;
+  const word = SERVER_WORD[srv];
+  const zs = selectedZones().filter((z) => canStep(z, srv));
+  if (!zs.length) return;
+  const used = usedCount(), add = newHostCount(zs);
+  // 이름마다 할 일 — 새로 등록 · 서버 변경 · 인증 이어서 · 그대로
+  const cnt = { new: 0, move: 0, keep: 0 };
+  const zones = zs.map((z) => ({
+    name: z.name,
+    rows: hostNamesOf(z).map((n) => {
+      const h = hostOf(n);
+      let r;
+      if (!h) r = [n.fresh ? '새로 등록 · CNAME 새로 만듦 (레코드 없음)' : '새로 등록', 'new'];
+      else if (serverOf(h) !== srv) r = ['서버 변경 ' + (SERVER_WORD[serverOf(h)] || serverOf(h)) + ' → ' + word, 'move'];
+      else if (n.switched && isActive(h)) r = ['그대로 (연결됨)', 'keep'];
+      else r = ['인증 이어서', 'keep'];
+      cnt[r[1]]++;
+      return [n.name, r[0], r[1]];
+    }),
+  }));
+  const ok = await ask({
+    title: [srvTag(srv), document.createTextNode('연결 — 도메인 ' + zs.length + '개')],
+    srv, yes: word + ' 연결',
+    sum: [['새로 등록', cnt.new + '개'], ['서버 변경', cnt.move + '개'], ['그대로 · 이어서', cnt.keep + '개']],
+    zones,
+    steps: [
+      '도메인 전체를 ' + word + ' (' + state.origins[srv] + ') 로 — ' + state.saasZone + ' 에 Custom Hostname 등록, 다른 서버에 가 있는 이름도 모두 ' + word + ' 로. 이름 하나씩은 도메인을 펼쳐서',
+      '인증 TXT 를 각 도메인 DNS 에 추가',
+      'Active 된 이름부터 CNAME ' + state.target + ' (DNS only)로 전환 → 인증 TXT 삭제. 화면을 열어 두면 ' + POLL_SEC + '초마다 자동 진행',
+    ].concat(zs.some((z) => hostNamesOf(z).some((n) => n.fresh))
+      ? ['빈 도메인(레코드 없음)은 @ · www 를 CNAME ' + state.target + ' 으로 바로 새로 만듦 — 되돌리기 하면 지움'] : []),
+    from: used, to: used + add,
+  });
+  if (!ok) return;
+  clog('', '── ' + word + ' 연결 시작 · 도메인 ' + zs.length + '개');
+  const moves = new Map(zs.map((z) => [z.id, otherSrv(z, srv).map((n) => n.name)]));
+  const out = await runZones('/api/hostnames/step', zs, word + ' 연결 중…', true, srv, (z) => ({ move: moves.get(z.id) }));
+  for (const z of zs) if (autoLeft(z)) state.watch.set(z.id, srv);
+  const sum = (k) => out.reduce((a, r) => a + (r[k] || 0), 0);
+  const fails = failLines(out);
+  setResult(word + ' 연결 — Hostname ' + sum('created') + '개 등록 · 서버 변경 ' + sum('moved') + '개 · TXT ' + sum('txtAdded') + '개 · CNAME 전환 ' + sum('switchedNow') + '개' +
+    (sum('txtRemoved') ? ' · 인증 TXT 삭제 ' + sum('txtRemoved') + '개' : '') +
+    (fails.length ? ' · 실패 ' + fails.length + '건' : ''), fails.length ? 'bad' : '');
+  if (fails.length) alert(fails.length + '건 실패\n\n' + fails.slice(0, 20).join('\n'));
+  render();
+  schedule();
+}
+
+$('#btnRevert').onclick = async () => {
+  const zs = selectedZones().filter(canRevert);
+  if (!zs.length) return;
+  // 이름마다 할 일 — 원래 레코드로 · Hostname 삭제
+  const cnt = { back: 0, del: 0 };
+  const zones = zs.map((z) => ({
+    name: z.name,
+    rows: hostNamesOf(z).filter((n) => n.switched || hostOf(n)).map((n) => {
+      const parts = [];
+      if (n.switched) { parts.push('원래 레코드로'); cnt.back++; }
+      if (hostOf(n)) { parts.push('Hostname 삭제'); cnt.del++; }
+      return [n.name, parts.join(' · '), 'del'];
+    }),
+  }));
+  const used = usedCount();
+  const ok = await ask({
+    title: [document.createTextNode('되돌리기 — 도메인 ' + zs.length + '개')],
+    srv: 'off', yes: '되돌리기',
+    sum: [['원래 레코드로', cnt.back + '개'], ['Hostname 삭제', cnt.del + '개']],
+    zones,
+    steps: [
+      'CNAME ' + state.target + ' → 원래 레코드 (변경 이력에 남은 값)',
+      '인증 TXT · Custom Hostname 삭제',
+      '이 메뉴 밖에서 손으로 바꾼 이름은 원래 값 기록이 없어 그대로 둡니다 (Hostname 도 남김)',
+    ],
+    from: used, to: Math.max(0, used - cnt.del),
+  });
+  if (!ok) return;
+  for (const z of zs) state.watch.delete(z.id);
+  clog('', '── 되돌리기 시작 · 도메인 ' + zs.length + '개');
+  const out = await runZones('/api/hostnames/revert', zs, '되돌리는 중…', true);
+  const skipped = out.flatMap((r) => (r.skipped || []).map((s) => r.zone + ' — ' + s));
+  const fails = failLines(out);
+  const sum = (k) => out.reduce((a, r) => a + (r[k] || 0), 0);
+  setResult('되돌리기 — 레코드 복구 ' + sum('restored') + '개 · Hostname 삭제 ' + sum('removed') + '개 · TXT 삭제 ' + sum('txtRemoved') + '개' +
+    (skipped.length ? ' · 건너뜀 ' + skipped.length + '건' : '') + (fails.length ? ' · 실패 ' + fails.length + '건' : ''), fails.length ? 'bad' : '');
+  if (skipped.length || fails.length) alert(skipped.concat(fails).slice(0, 30).join('\n'));
+  await refreshAfter(zs);
+};
+
+// 되돌린 뒤 — Hostname 목록 · 그 도메인 레코드 다시
+async function refreshAfter(zs) {
+  try {
+    setHosts((await api('/api/hostnames/hosts')).hosts);
+    for (const z of zs) { z.hostNames = null; z.stale = true; }
+    render();
+    await fillRecords(false);
+  } catch (e) { alert('다시 읽기 실패: ' + e.message); }
+}
+
+// ── 자동 진행 ─────────────────────────────────────────────
+// POLL_SEC 마다 Hostname 상태를 읽고, Active 가 된 이름이 있거나 새 인증 TXT 가 생긴 도메인만 다시 step
+// (인증서 TXT 는 등록 직후엔 없고 몇 초~몇 분 뒤에 생긴다)
+// 인증서 TXT 값이 아직 없거나(h.ssl 이 active 가 아닌데 TXT 가 소유 확인 1개뿐) 존에 안 들어간 TXT 가 있으면 다시
+const txtMissing = (n, h) => (h.ssl !== 'active' && (h.txt || []).length < 2) || (h.txt || []).some((k) => !(n.txt || []).includes(k));
+function needStep(z) {
+  if (!z.hostNames) return false;
+  const srv = state.watch.get(z.id);
+  return hostNamesOf(z).some((n) => {
+    const h = hostOf(n);
+    if (n.switched && isActive(h) && (n.txt || []).length) return true; // 인증 TXT 정리
+    // 아직 등록 안 한 이름은 자동 진행이 등록하지 않는다 (이름별로 골라 연결할 때만)
+    return !n.switched && !!h && (isActive(h) || cnameFirst(h) || txtMissing(n, h));
+  });
+}
+// 자동 진행으로 끝낼 것이 남았나 — 등록된 이름 중 전환 · 정리가 안 끝난 것
+const autoLeft = (z) => hostNamesOf(z).some((n) => {
+  const h = hostOf(n);
+  if (!h) return false;
+  return n.switched && isActive(h) ? (n.txt || []).length > 0 : true;
+});
+function schedule() {
+  clearTimeout(state.timer);
+  if (!state.watch.size) { renderAuto(); return; }
+  state.nextAt = Date.now() + POLL_SEC * 1000;
+  state.timer = setTimeout(tick, POLL_SEC * 1000);
+  renderAuto();
+}
+async function tick() {
+  if (state.busy) { schedule(); return; }
+  try {
+    setHosts((await api('/api/hostnames/hosts')).hosts);
+    const zs = state.zones.filter((z) => state.watch.has(z.id) && needStep(z));
+    clog('', '확인 — 도메인 ' + state.watch.size + '개' + (zs.length ? ' · 진행할 것 ' + zs.length + '개' : ''), 'dim');
+    let changed = false;
+    for (const id of state.watch.keys()) {
+      const z = state.zones.find((x) => x.id === id);
+      if (z && !zs.includes(z) && logZoneChange(z)) changed = true;
+    }
+    if (!zs.length && !changed) clog('', '변화 없음 — Cloudflare 인증 기다리는 중', 'dim');
+    if (zs.length) {
+      const out = [];
+      for (const srv of [null, ...Object.keys(SERVER_WORD)]) {
+        const part = zs.filter((z) => state.watch.get(z.id) === srv);
+        // 자동 진행은 등록 · 서버 변경 없이 인증 · CNAME 만
+        if (part.length) out.push(...await runZones('/api/hostnames/step', part, '', false, srv, () => ({ add: [], move: [] })));
+      }
+      const now = out.reduce((a, r) => a + (r.switchedNow || 0), 0);
+      if (now) setResult('자동 진행 — CNAME 전환 ' + now + '개 (' + new Date().toLocaleTimeString() + ')');
+    }
+    for (const id of [...state.watch]) {
+      const z = state.zones.find((x) => x.id === id);
+      if (!z || zoneState(z) === 'none' || !autoLeft(z)) state.watch.delete(id);
+    }
+    if (!state.watch.size) clog('', '── 자동 진행 끝 — 모두 완료', 'ok');
+  } catch (e) {
+    setResult('자동 진행 확인 실패 — ' + e.message + ' (다음 확인 때 다시)', 'bad');
+    clog('', '확인 실패 — ' + e.message + ' (' + POLL_SEC + '초 뒤 다시)', 'err');
+  }
+  render();
+  schedule();
+}
+function renderAuto() {
+  const box = $('#auto');
+  if (!state.watch.size) { box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  const left = Math.max(0, Math.round((state.nextAt - Date.now()) / 1000));
+  $('#autoText').textContent = '자동 진행 중 — 도메인 ' + state.watch.size + '개 · 다음 확인 ' + left + '초 뒤';
+}
+setInterval(() => { if (state.watch.size) renderAuto(); }, 1000);
+$('#btnStop').onclick = () => { clearTimeout(state.timer); state.watch.clear(); render(); clog('', '── 자동 진행 멈춤', 'warn'); setResult('자동 진행 멈춤 — 남은 도메인은 다시 체크하고 연결'); };
+// 진행 중에 창을 닫으려 하면 알림
+window.addEventListener('beforeunload', (e) => { if (state.watch.size) { e.preventDefault(); e.returnValue = ''; } });
+
+$('#btnReload').onclick = async () => {
+  if (state.busy) return;
+  try { setHosts((await api('/api/hostnames/hosts')).hosts); } catch (e) { notice('Custom Hostname 목록을 읽지 못했습니다 — ' + e.message); }
+  render();
+  fillRecords(true);
+};
+$('#q').oninput = () => { query = $('#q').value.trim().toLowerCase(); selectAllVisible(); render(); };
+$('#q').onkeydown = (e) => { if (e.key === 'Escape') { $('#q').value = ''; $('#q').oninput(); } };
+
+load();
+</script>
+</body>
+</html>

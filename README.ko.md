@@ -2,7 +2,7 @@
 
 [English](README.md) | **한국어**
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![License: MIT + Commons Clause](https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-green.svg)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-blue)
 
@@ -14,7 +14,7 @@
 - 화면은 한국어입니다
 - 개발자: **Dongmin Kim** ([@real21c](https://github.com/real21c))
 - 개인 프로젝트로 개발해 2026-09-25 부터 공개하고 있습니다
-- 라이선스: MIT
+- 라이선스: MIT + Commons Clause (무료 사용 · 판매 금지)
 
 **[데모 사이트 →](https://cf-admin-demo.now100k.com)** — 로그인 없이 바로 볼 수 있습니다.
 전부 가상 데이터라 마음껏 눌러 봐도 되고, 30분마다 초기화됩니다.
@@ -24,6 +24,8 @@
 ![Security — Scan check 규칙을 모든 도메인에 한 번에 적용 · 업데이트](docs/security.png)
 
 ![IP Rules — 수천 개 IP Access Rules 조회 · 분류 · 일괄 관리](docs/ip-rules.png)
+
+![Custom Hostnames — 도메인을 서버 버튼 하나로 유료 플랜 존에 연결](docs/hostnames.png)
 
 ![Bulk Redirects — 리다이렉트 목록을 도착 주소별 트리로 보고 추가 · 복사 · 수정 · 삭제](docs/redirects.png)
 
@@ -49,6 +51,7 @@
 | **Security › IP Rules** | 수천 개 IP Access Rules 조회 · 분류 · 삭제 |
 | **Security › Scan check · Crawler check** | WAF 규칙을 모든 도메인에 한 번에 |
 | **Security › Challenge check** | Managed Challenge 규칙 하나를 주소 목록으로 관리 |
+| **Custom Hostnames** | 도메인을 서버별로 유료 플랜 존(Cloudflare for SaaS)에 연결 |
 | **Bulk Redirects** | 리다이렉트 목록을 도착 주소별 트리로 — 추가 · 복사 · 수정 · 삭제 |
 | **R2 Clean up** | 휴지통 버킷으로 옮기는 `rclone move` 명령 만들기 |
 | **변경 이력** | 누가 · 언제 · 무엇을, 최근 1,000건 |
@@ -85,6 +88,20 @@
 - 적용 전에 바뀌는 줄을 보여 줌
 - 그 존의 다른 규칙은 그대로 둠
 
+### Custom Hostnames
+- 도메인을 유료 플랜 존(SaaS 존)을 거쳐 웹서버로 가게 바꿈 — Free 존만 쓸 때보다 빠름
+- 도메인 체크 → **서버 버튼** → 확인
+- 화면을 열어 둔 동안 자동 진행
+  - Custom Hostname 등록
+  - 인증 TXT 추가
+  - Active 되면 레코드를 CNAME 으로 전환
+  - TXT 삭제
+- 서버는 설정에서 — 추가 · 삭제 · 기본 서버 하나(= SaaS 존의 Fallback origin) · 막기
+- 서버 변경 · 원래 레코드로 되돌리기도 같은 방식
+- 빈 도메인(레코드 없음)은 `@` · `www` 를 CNAME 으로 새로 만듦
+- 자주 보는 도메인은 목록 맨 위에 고정
+- 선택 기능 — 쓰지 않으면 비워 둠
+
 ### Bulk Redirects
 - 계정의 리다이렉트 목록을 **도착 주소별 트리**로 보여 줌
 - 도착 묶음에서 출발 도메인만 적어 추가
@@ -116,8 +133,9 @@
 
 ### 설정
 - 대상 IP · 기본 그룹 · 캐시 시간 · 자산존 · Challenge check 대상 존 · 호출 상한 · OTP 앱 이름
+- Custom Hostnames — SaaS 존 · CNAME 대상 · 서버 목록 · 맨 위 고정 도메인
 - 관리자만 바꿀 수 있음
-- 제목 옆 칩(예: v1.5.0)이 도구 버전
+- 제목 옆 칩(예: v1.6.0)이 도구 버전
 
 ### 화면
 - **도메인 검색**
@@ -185,6 +203,10 @@ Cloudflare 대시보드 → 오른쪽 위 프로필 → **My Profile → API Tok
 - `Account · Account Rulesets · Read` (규칙 연결 표시)
 - 출발 도메인을 새로 추가하려면 `Zone · Zone · Read` 대신 `Zone · Zone · Edit`
 - Account Resources: `Include · (그 계정)`
+
+**Custom Hostnames (선택 — 도메인 토큰에 추가)**
+- `Zone · SSL and Certificates · Edit`
+- SaaS 존에서 Cloudflare for SaaS 를 켜 둬야 함 (SSL/TLS › Custom Hostnames)
 
 **IP Rules 토큰 → `CF_IP_TOKEN` (선택)**
 - `Account · Account Firewall Access Rules · Edit`
@@ -348,12 +370,13 @@ src/worker.js        Workers 진입점 — 로그인 · 세션 · OTP · 정적 
 src/api.js           API (로컬 · Workers 공용)
 src/core.js          Cloudflare API 호출 · 범위 계산 · 캐시 규칙
 src/ip-api.js        IP Rules API
+src/hostnames-api.js Custom Hostnames API
 src/redirects-api.js Bulk Redirects API
 src/challenge-api.js Challenge check API
 src/settings.js      설정 항목 · 값 검사
 src/store-d1.js      D1 저장소 (app_data · zone_state · change_log)
 src/otp.js           사람별 OTP · 복구 코드
-public/              화면 (index · security · challenge · ip · redirects · r2 · settings · help)
+public/              화면 (index · security · challenge · ip · hostnames · redirects · r2 · settings · help)
 ```
 
 의존성은 없습니다 (QR 코드 생성기 `src/vendor/qrcode.mjs` 는 MIT 라이선스로 포함).
@@ -365,4 +388,8 @@ public/              화면 (index · security · challenge · ip · redirects �
 
 ## 라이선스
 
-MIT — [LICENSE](LICENSE)
+MIT + Commons Clause — [LICENSE](LICENSE)
+
+- 개인 · 회사 업무에 무료로 쓰고 고치고 나눌 수 있음
+- 이 도구를 팔거나, 이 도구가 핵심인 서비스를 파는 것은 금지
+- 저작권 표시는 그대로 둠

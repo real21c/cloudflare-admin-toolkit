@@ -32,6 +32,18 @@
   .fld .hp { color: var(--dim); font-size: 13px; margin-top: 8px; line-height: 1.5; }
   .fld .def { margin-top: 4px; font-size: 13px; color: var(--dimmer); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .fld .def b { color: var(--dim); font-weight: 500; }
+  /* 서버 목록 — 이름 · 주소 · 기본 · 막음 · 삭제 */
+  .srvs { width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .srvs .sr { display: grid; grid-template-columns: 160px minmax(0, 1fr) 64px 64px 52px; gap: 8px; align-items: center; padding: 6px 10px; }
+  .srvs .sr + .sr { border-top: 1px solid var(--line-soft); }
+  .srvs .sh { color: var(--dim); font-size: 12.5px; padding-top: 8px; padding-bottom: 4px; }
+  .srvs input[type=text] { height: 34px; }
+  .srvs .c { text-align: center; }
+  .srvs .c button { height: 28px; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
+  .srvs .c button.on { border-color: var(--cf-blue); color: var(--cf-blue); }
+  .srvs .c input[type=checkbox] { margin: 0; }
+  .srvadd { margin-top: 8px; }
+  .fld.dirty .srvs { border-color: var(--cf-blue); }
   .sfoot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 4px; padding-bottom: 8px; flex-wrap: wrap; }
   .sfoot .msg { margin-right: auto; font-size: 14px; color: var(--dim); }
   .sfoot .msg.ok { color: var(--green); }
@@ -46,6 +58,9 @@
   @keyframes skel { 50% { opacity: .45; } }
   @media (prefers-reduced-motion: reduce) { .skel .sk { animation: none; } }
   @media (max-width: 800px) {
+    .srvs .sr { grid-template-columns: minmax(0, 1fr) 56px 56px 48px; }
+    .srvs .sr > .o { grid-column: 1 / -1; grid-row: 2; }
+    .srvs .sh > .o { display: none; }
     .wrap { padding: 14px 10px; }
     .shead { margin: -14px -10px 16px; padding: 14px 10px 16px; }
     .scard { padding: 18px 16px 20px; }
@@ -108,6 +123,10 @@ async function api(method, body) {
 }
 
 const show = (v) => (v === '' || v == null ? '(없음)' : String(v));
+// 서버 목록(JSON) → '서버A(기본) · 서버B · 서버C(막음)'
+const parseSrv = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const srvText = (v) => parseSrv(v).map((x) => (x.name || '(이름 없음)') + (x.fallback ? '(기본)' : '') + (x.blocked ? '(막음)' : '')).join(' · ') || '(없음)';
+const showOf = (key, v) => (typeOf(key) === 'servers' ? srvText(v) : show(v));
 // 저장하면 쓰일 값 — 편집 중이면 그 값, '기본값으로' 면 기본값, 아니면 지금 값
 function pending(key) {
   if (key in edits) return edits[key] === null ? S.defaults[key] : edits[key];
@@ -150,7 +169,9 @@ function render() {
     const val = pending(f.key);
     const def = el('div', 'def');
 
-    if (f.type === 'group') {
+    if (f.type === 'servers') {
+      c.append(serversEditor(f, val, row, nm, def));
+    } else if (f.type === 'group') {
       // Cloudflare 의 Choose action 처럼 고르는 칸
       const names = S.groups.slice().sort((a, b) => a.localeCompare(b, 'ko'));
       if (val && !names.includes(val)) names.unshift(val);
@@ -186,6 +207,56 @@ function render() {
   updateButtons();
 }
 
+// 서버 목록 편집 — 줄마다 이름 · 주소 · 기본(하나) · 막음 · 삭제, 아래 '+ 서버 추가'
+function serversEditor(f, val, row, nm, def) {
+  const list = parseSrv(val).map((x) => Object.assign({ id: '', name: '', origin: '', fallback: false, blocked: false }, x));
+  const wrap = el('div');
+  wrap.style.width = '100%';
+  const ro = !S.canEdit || saving;
+  const commit = (redraw) => {
+    edits[f.key] = JSON.stringify(list.map(({ id, name, origin, fallback, blocked }) => ({ id, name, origin, fallback, blocked })));
+    if (redraw) { render(); return; }
+    row.classList.toggle('dirty', isDirty(f.key)); fillName(nm, f); fillDef(def, f); updateButtons();
+  };
+  const box = el('div', 'srvs');
+  const hd = el('div', 'sr sh');
+  hd.append(el('span', null, '이름'), el('span', 'o', '주소 (origin)'), el('span', 'c', '기본'), el('span', 'c', '막음'), el('span'));
+  box.append(hd);
+  list.forEach((x, i) => {
+    const r = el('div', 'sr');
+    const name = el('input'); name.type = 'text'; name.value = x.name; name.placeholder = '예: seoul'; name.disabled = ro;
+    name.oninput = () => { x.name = name.value; commit(false); };
+    const origin = el('input'); origin.type = 'text'; origin.value = x.origin; origin.placeholder = 'origin.example.com'; origin.disabled = ro; origin.className = 'o';
+    origin.oninput = () => { x.origin = origin.value; commit(false); };
+    const fbc = el('span', 'c');
+    const fb = el('button', x.fallback ? 'on' : null, x.fallback ? '기본' : '지정'); fb.type = 'button'; fb.disabled = ro;
+    fb.title = x.fallback ? '기본 서버 — SaaS 존의 Fallback origin (Custom origin 없이 연결)' : '누르면 이 서버를 기본으로';
+    fb.onclick = () => { list.forEach((y) => { y.fallback = y === x; if (y === x) y.blocked = false; }); commit(true); };
+    fbc.append(fb);
+    const blc = el('span', 'c');
+    const bl = el('input'); bl.type = 'checkbox'; bl.checked = x.blocked; bl.disabled = ro || x.fallback;
+    bl.title = x.fallback ? '기본 서버는 막을 수 없습니다' : '연결 · 서버 변경을 막음 (버튼만 보임)';
+    bl.onchange = () => { x.blocked = bl.checked; commit(false); };
+    blc.append(bl);
+    const dc = el('span', 'c');
+    const del = el('button', 'tiny danger', '삭제'); del.type = 'button'; del.disabled = ro || list.length <= 1;
+    del.title = list.length <= 1 ? '서버는 하나 이상 있어야 합니다' : '이 서버를 목록에서 뺌 (이미 연결된 이름은 그대로 — 목록에선 주소로 보임)';
+    del.onclick = () => { list.splice(i, 1); if (!list.some((y) => y.fallback) && list[0]) { list[0].fallback = true; list[0].blocked = false; } commit(true); };
+    dc.append(del);
+    r.append(name, origin, fbc, blc, dc);
+    box.append(r);
+  });
+  const add = el('button', 'tiny srvadd', '+ 서버 추가'); add.type = 'button'; add.disabled = ro || list.length >= (f.max || 10);
+  add.onclick = () => {
+    let id; do { id = 's' + Math.random().toString(36).slice(2, 7); } while (list.some((y) => y.id === id));
+    list.push({ id, name: '', origin: '', fallback: !list.length, blocked: false });
+    commit(true);
+    setTimeout(() => { const ins = document.querySelectorAll('.srvs .sr:last-child input[type=text]'); if (ins[0]) ins[0].focus(); }, 0);
+  };
+  wrap.append(box, add);
+  return wrap;
+}
+
 // '바꾼 값' 표시 — 저장된 바꾼 값이 있고, '기본값으로' 를 누르지 않았을 때
 function fillName(nm, f) {
   nm.textContent = f.label;
@@ -195,7 +266,7 @@ function fillName(nm, f) {
 // 기본값 줄 — '기본값으로' 는 저장된 바꾼 값이 있거나 입력칸을 고쳤을 때
 function fillDef(def, f) {
   def.textContent = '기본값 ';
-  def.append(el('b', null, show(S.defaults[f.key]) + (f.unit || '')));
+  def.append(el('b', null, showOf(f.key, S.defaults[f.key]) + (f.unit || '')));
   const canReset = S.saved[f.key] !== undefined ? edits[f.key] !== null : isDirty(f.key);
   if (S.canEdit && !saving && canReset) {
     const r = el('button', 'tiny ghost', '기본값으로');
@@ -235,7 +306,7 @@ $('#btnSave').onclick = async () => {
   if (!keys.length) return;
   const byKey = Object.fromEntries(S.fields.map((f) => [f.key, f]));
   const secName = (f) => (S.sections.find((s) => s.key === f.section) || {}).label;
-  const lines = keys.map((k) => secName(byKey[k]) + ' › ' + byKey[k].label + ': ' + show(S.values[k]) + ' → ' + show(pending(k)) + (edits[k] === null ? ' (기본값으로)' : ''));
+  const lines = keys.map((k) => secName(byKey[k]) + ' › ' + byKey[k].label + ': ' + showOf(k, S.values[k]) + ' → ' + showOf(k, pending(k)) + (edits[k] === null ? ' (기본값으로)' : ''));
   if (!(await askConfirm({ title: '설정 저장', lead: '설정 ' + keys.length + '개를 바꿉니다.', code: lines.join('\n'), notes: ['다른 화면은 새로고침하면 적용됩니다'], ok: '저장' }))) return;
   const changes = {};
   for (const k of keys) changes[k] = edits[k] === null ? null : String(edits[k]).trim();

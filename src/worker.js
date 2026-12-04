@@ -384,6 +384,11 @@ export default {
         cacheRuleName: env.CACHE_RULE_NAME || '',
         // Challenge check — 규칙을 넣을 존
         challengeZone: env.CHALLENGE_ZONE || '',
+        // Custom Hostnames — 붙일 유료 플랜 존 · 도메인 레코드가 가리킬 CNAME 대상 · 서버 목록(JSON) · 목록 맨 위 고정
+        saasZone: env.SAAS_ZONE || '',
+        saasTarget: env.SAAS_TARGET || '',
+        saasServers: env.SAAS_SERVERS || '',
+        hostPins: env.HOST_PINS || '',
       };
       // 설정 메뉴에서 바꾼 값을 기본값(wrangler.jsonc) 위에 덮는다. 설정을 바꿀 수 있는 사람 = OTP 관리자 (OTP 가 없으면 로그인한 사람)
       const config = Object.assign(applySettings(base, await loadSettings(store)), {

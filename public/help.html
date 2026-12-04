@@ -139,6 +139,7 @@ node setup.mjs                <span class="c"># 설치 (다시 실행하면 업�
     <tr><td></td><td><code>Zone · Zone Settings · Edit</code></td><td>SSL 모드 · Tiered Cache · Smart Tiered Cache</td></tr>
     <tr><td></td><td><code>Zone · Cache Rules · Edit</code></td><td>정적파일 캐시 규칙</td></tr>
     <tr><td></td><td><code>Zone · Zone WAF · Edit</code></td><td>Security › Scan check · Crawler check · Challenge check (WAF 사용자 정의 규칙)</td></tr>
+    <tr><td></td><td><code>Zone · SSL and Certificates · Edit</code> <span class="opt">선택</span></td><td>Custom Hostnames — SaaS 존에 Custom Hostname 등록 · 서버 변경 · 삭제</td></tr>
     <tr><td></td><td><code>Account · Account Filter Lists · Edit</code> <span class="opt">선택</span></td><td>Bulk Redirects — 리다이렉트 목록 보기 · 추가 · 수정 · 삭제</td></tr>
     <tr><td></td><td><code>Account · Account Rulesets · Read</code> <span class="opt">선택</span></td><td>Bulk Redirects — 목록이 켜진 규칙에 연결됐는지 표시</td></tr>
     <tr><td></td><td><code>Zone · Zone · Edit</code> <span class="opt">선택</span></td><td>Bulk Redirects — 출발 도메인이 Cloudflare 에 없을 때 새로 추가 (위 <code>Zone · Zone · Read</code> 대신)</td></tr>
@@ -195,7 +196,11 @@ npx wrangler whoami     <span class="c"># 로그인한 계정과 계정 ID 확�
     "OTP_ISSUER": "CF Admin",
     "IP_PAIR_ZONE_NAME": "",
     "IP_RATE_BUDGET": "900",
-    "CHALLENGE_ZONE": ""
+    "CHALLENGE_ZONE": "",
+    "SAAS_ZONE": "",
+    "SAAS_TARGET": "",
+    "SAAS_SERVERS": "",
+    "HOST_PINS": ""
   }
 }</pre></div>
   <p>값은 모두 <b>따옴표 안의 문자열</b>로 적습니다. <b>설정 메뉴</b> 칸이 <span class="yes">가능</span> 인 것은 배포한 뒤 <a class="link" href="/settings.html">설정</a> 화면에서도 바꿀 수 있고, 여기 적은 값은 그때 <b>기본값</b>이 됩니다.</p>
@@ -210,6 +215,10 @@ npx wrangler whoami     <span class="c"># 로그인한 계정과 계정 ID 확�
     <tr><td><code>IP_PAIR_ZONE_NAME</code></td><td><code>example.com</code></td><td>404 가드가 IP 마다 Allow 예외 Rule을 만드는 자산존. 쓰지 않으면 비워 둠 → 계정 IP Rule만 관리</td><td class="yes">가능</td></tr>
     <tr><td><code>IP_RATE_BUDGET</code></td><td><code>900</code></td><td>IP Rules 화면이 5분 동안 쓰는 API 호출 상한. Cloudflare 한도 1,200회를 대시보드 등과 나눠 씀</td><td class="yes">가능</td></tr>
     <tr><td><code>CHALLENGE_ZONE</code></td><td><code>example.com</code></td><td>Security › Challenge check 규칙(Managed Challenge)을 넣을 존. 쓰지 않으면 비워 둠</td><td class="yes">가능</td></tr>
+    <tr><td><code>SAAS_ZONE</code></td><td><code>example.com</code></td><td>Custom Hostnames — 다른 도메인을 Custom Hostname 으로 붙일 유료 플랜 존. 쓰지 않으면 비워 둠</td><td class="yes">가능</td></tr>
+    <tr><td><code>SAAS_TARGET</code></td><td><code>sites.example.com</code></td><td>Custom Hostnames — 도메인의 @ · www · m 레코드가 가리킬 이름 (SaaS 존 안의 프록시 켠 레코드)</td><td class="yes">가능</td></tr>
+    <tr><td><code>SAAS_SERVERS</code></td><td>(비움)</td><td>Custom Hostnames — 서버 목록(JSON). 보통 비워 두고 설정 화면 › Custom Hostnames › 서버에서 이름 · 주소를 넣음. 기본 서버 하나 = SaaS 존의 Fallback origin</td><td class="yes">가능</td></tr>
+    <tr><td><code>HOST_PINS</code></td><td>(비움)</td><td>Custom Hostnames — 목록 맨 위에 고정할 도메인 (쉼표로 구분)</td><td class="yes">가능</td></tr>
     <tr><td><code>IP_ACCOUNT_ID</code><br><code>IP_PAIR_ZONE_ID</code></td><td>(비움)</td><td>보통 적지 않음 — 토큰으로 자동으로 찾음. IP Rules 토큰이 여러 계정에 걸쳐 있을 때만 계정 ID 를 적음</td><td>—</td></tr>
     <tr><td><code>CACHE_RULE_NAME</code></td><td>(비움)</td><td>정적파일 캐시 규칙 이름. 보통 비워 둠 → <code>static-assets (cloudflare-admin-toolkit)</code>. 다른 이름으로 이미 규칙을 걸어 둔 도메인이 있으면 그 이름을 적음 (바꾸면 기존 규칙을 못 찾고 하나 더 만듦)</td><td>—</td></tr>
   </table></div>
